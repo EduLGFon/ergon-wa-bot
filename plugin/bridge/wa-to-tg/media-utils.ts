@@ -74,6 +74,23 @@ export function waBytes(v: unknown): number | null {
 	return null
 }
 
+// Baileys rejects message keys it has no media type for ("X is not a media
+// message") deterministically - no URL refresh or retry can help, so these
+// fail permanent and skip the outbox replay loop (unlike transient fetch or
+// decrypt errors). Sound sticker wrappers (bot field 134) always hit this:
+// the server bytes exist but the codec gap is client-side on every pairing.
+export function isUndownloadableType(e: unknown): boolean {
+	try {
+		const rec = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>
+		const cause = rec.cause as Record<string, unknown> | undefined
+		const text = [rec.name, rec.message, cause?.code, cause?.message]
+			.filter((p) => typeof p === 'string').join(' ').toLowerCase()
+		return text.includes('is not a media message')
+	} catch {
+		return false
+	}
+}
+
 // Topic notice for a failed WhatsApp download: names the attachment kind
 // (documents include the file name) and size when known. Article keys off
 // "WhatsApp" (consonant), not the label. Oversize files get an actionable
@@ -85,6 +102,9 @@ export function waDownloadFailureLine(
 	tooLarge = false,
 ): string {
 	const size = bytes != null ? ` (${formatBytes(bytes)})` : ''
+	if (label === 'sound sticker' && !tooLarge) {
+		return `⚠️ A WhatsApp sound sticker${size} can't be relayed yet - it didn't cross. Open it on the phone to view it with sound.`
+	}
 	if (tooLarge) {
 		return `⚠️ A WhatsApp ${label}${size} exceeds the 50 MB Telegram bot limit - it didn't cross. Send it as a link or split it.`
 	}

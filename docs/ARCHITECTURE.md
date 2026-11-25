@@ -562,6 +562,7 @@ tables), plus a manual `.env` parser.
   which needs real `Buffer`.
 - Sound stickers are beta: WAProto lacks Message field 134 and StickerMessage field 26, so
   `plugin/sticker/audioSticker.ts` patches encode/decode at runtime. Remove the patch when Baileys
-  ships the fields. Older clients may render only the silent sticker; bridge/reveal still drop the
-  audio track.
+  ships the fields. Older clients may render only the silent sticker; the bridge posts a specific
+  sound-sticker notice and skips outbox replay (deterministic, never transient) instead of the
+  generic download line.
 - `TODO.md` tracks open work.

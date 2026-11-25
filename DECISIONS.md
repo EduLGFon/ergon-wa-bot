@@ -149,3 +149,14 @@ Reason: separate 11s video, 5s extraction and 5s metadata caps cut the soundtrac
 animation ended, and WhatsApp limits animated stickers to 10s. Consequences: audio and video end
 together at the source length up to 10s; short audio is silence-padded, so it never ends first;
 silent videos keep the plain-sticker fallback.
+
+## D20 - Sound-sticker bridge notice with permanent failure class (2026-11-25)
+
+Decision: `downloadWaMedia` labels `audioStickerMessage` wrappers `sound sticker`; Baileys "not a
+media message" rejections classify permanent via `isUndownloadableType`, so they skip the outbox
+replay loop and the transient-failure counter straight to a specific topic notice
+(`waDownloadFailureLine` sound-sticker line) instead of the generic download line. Reason: the
+wrapper key is unknown to Baileys on every pairing class, so retrying/replaying can never succeed
+(24 identical outbox failures in prod proved the loop). Consequences: one calm notice per sound
+sticker on the TG side; the audio still only plays on the phone; relaying the silent sticker part
+stays future work.

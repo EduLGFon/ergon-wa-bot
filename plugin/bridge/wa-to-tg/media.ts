@@ -10,7 +10,7 @@
 // pre-check so huge files fail fast without ever allocating. Concurrency is
 // capped at 2 simultaneous downloads for the same reason.
 import { downloadMediaMessage, type proto } from 'baileys'
-import { waBytes } from './media-utils.ts'
+import { isUndownloadableType, waBytes } from './media-utils.ts'
 import { logger } from '@util/proto.ts'
 import { unwrap } from './text.ts'
 import bot from '@plugin/bot.ts'
@@ -88,10 +88,18 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 			kind = isVoice ? 'voice' : 'audio'
 			label = isVoice ? 'voice message' : 'audio'
 			node = raw.audioMessage
-		} else if (raw.stickerMessage) {
+		} else if (raw.stickerMessage && !raw.audioStickerMessage) {
 			kind = 'sticker'
 			label = 'sticker'
 			node = raw.stickerMessage
+		} else if (raw.audioStickerMessage) {
+			// Sound sticker wrapper (bot field 134, D16): the sticker part
+			// may carry a URL, but Baileys rejects the wrapper key itself
+			// ("not a media message") on every pairing class, so the full
+			// download fails deterministically - never transient.
+			kind = 'sticker'
+			label = 'sound sticker'
+			node = raw.stickerMessage ?? null
 		} else if (raw.documentMessage) {
 			kind = 'document'
 			label = documentLabel(raw.documentMessage)
@@ -109,7 +117,8 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 		})
 		if (!node?.url && !node?.directPath) {
 			console.warn(`[BRIDGE] WA download no-url: ${label} bytes=${bytes ?? '?'}`)
-			return fail(false)
+			// A sound sticker without its sticker part can never download.
+			return fail(false, !!raw.audioStickerMessage)
 		}
 		// Fail fast on declared size: a 200MB video must not allocate RAM.
 		if (bytes != null && bytes > WA_DOWNLOAD_CAP_BYTES) return fail(true)
@@ -165,10 +174,14 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 			inflightDownloads = Math.max(0, inflightDownloads - 1)
 		}
 		if (!buffer) {
-			// Permanent (stale media key): skip straight to the notice path
-			// with a clear line. Retrying never helps and these must not
-			// inflate the transient __waDlFail HEALTH counter.
-			const permanent = isBadDecrypt(dlErr)
+			// Permanent failures skip straight to the notice path with a
+			// clear line. Retrying never helps and these must not inflate
+			// the transient __waDlFail HEALTH counter: stale media keys
+			// (bad decrypt) and Baileys-rejected types (sound sticker
+			// wrappers) alike.
+			const badKey = isBadDecrypt(dlErr)
+			const badType = !badKey && isUndownloadableType(dlErr)
+			const permanent = badKey || badType
 			// Small files (stickers of a few KB) land here when the media URL
 			// expired or the reupload request failed - log the cause so the
 			// generic topic notice can be triaged from server logs. URLs and
@@ -199,10 +212,14 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 				}
 			}
 			console.warn(
-				permanent
+				badKey
 					? `[BRIDGE] WA download skipped: ${label} bytes=${
 						bytes ?? '?'
 					} stale key (bad decrypt)`
+					: badType
+					? `[BRIDGE] WA download skipped: ${label} bytes=${
+						bytes ?? '?'
+					} not a media message`
 					: `[BRIDGE] WA download failed: ${label} bytes=${bytes ?? '?'} hasUrl=${!!node
 						?.url} hasDirectPath=${!!node?.directPath}${
 						errName ? ` name=${errName}` : ''
