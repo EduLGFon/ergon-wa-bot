@@ -1,5 +1,3 @@
-- Rotate the leaked GEMINI key: every generateContent call returns 403 PERMISSION_DENIED.
-- Restore translate: Google's gtx endpoint returns HTTP 429 from the production IP.
 - Update yt-dlp: YouTube fails bot/SABR checks while SoundCloud and direct URLs work.
 - Store group keys before sending messages.
 - Validate automatic sound stickers on Android beta (DM/group, silent mode, older clients, ptt path)

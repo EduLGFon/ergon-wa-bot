@@ -24,8 +24,7 @@
 		"usage": "[Name of a command]",
 		"desc": "See information about a command",
 		"examples": [
-			"sticker",
-			"gemini"
+			"sticker"
 		],
 		"title": "*[📖] - Help Menu*",
 		"prefix": "[⚙️] Change prefix: *{{prefix}}*",
@@ -78,16 +77,6 @@
 			"Go to the gym, play GTA 6"
 		],
 		"result": "*[🏆] - chosen option:*{{chosen}}"
-	},
-	"gemini": {
-		"usage": "[CLEAN: Erases the historical] [Reset: Erases Memories and History] <Prompt> [(Media)]",
-		"desc": "Talk to Google AI",
-		"examples": [
-			"(image) summarize the text of this image",
-			"What is the population of New York?",
-			"Reset who am I?",
-			"Clean Do you remember what I asked you yesterday?"
-		]
 	},
 	"rank": {
 		"desc": "See the rank of members who talked the most in the group"
@@ -151,15 +140,6 @@
 			"(sticker)"
 		],
 		"unavailable": "[⚠️] - This view-once media is no longer delivered to linked devices. Open it on the paired phone, or re-pair as an Android companion."
-	},
-	"translate": {
-		"usage": "<language code: en/pt/fr ...> <text>",
-		"desc": "Google Translator",
-		"examples": [
-			"EN Boots Cat",
-			"pt the cat in the hat",
-			"ES JE Suis Un Chat"
-		]
 	},
 	"transcrypt": {
 		"usage": "<(audio/video)> [lang code] [raw|clean|best]",

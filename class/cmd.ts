@@ -25,6 +25,8 @@ export default abstract class Cmd {
 	category?: 'config' | 'utility' | 'fun' | 'dev'
 	/** Marks destructive operations (clean, etc.). */
 	dangerous?: bool
+	/** Loader skips the command when false; keeps the file for later re-enable. */
+	enabled?: bool
 
 	constructor(c: Partial<Cmd>) {
 		this.name = c.name || ''
@@ -44,6 +46,7 @@ export default abstract class Cmd {
 		)
 		this.category = c.category
 		this.dangerous = c.dangerous ?? false
+		this.enabled = c.enabled ?? true
 		// Compare command permissions
 		// with this default setting
 	}

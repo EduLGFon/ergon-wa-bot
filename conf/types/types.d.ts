@@ -72,16 +72,4 @@ type SoundStickerContent = {
 	}
 }
 
-type GoogleFile = {
-	buffer: Uint8Array | ArrayBuffer
-	mime: str
-}
-type Gparams = {
-	model: str
-	input: str
-	user: User
-	msg?: Msg
-	file?: GoogleFile
-}
-
-export type { CmdCtx, GoogleFile, Gparams, Msg, MsgTypes, SoundStickerContent }
+export type { CmdCtx, Msg, MsgTypes, SoundStickerContent }

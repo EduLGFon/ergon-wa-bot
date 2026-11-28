@@ -80,11 +80,6 @@ export function configureEnv(_rl: any) {
 		? devsInput.split(',').map((s) => s.trim()).filter(Boolean).join('|')
 		: ''
 
-	// Gemini Key
-	const geminiKey = prompt(
-		'\nEnter Gemini API Key (optional. Press enter to skip. get a key on https://aistudio.google.com/app/apikey): ',
-	)
-
 	// Ensure conf folder exists
 	if (!existsSync('conf')) {
 		Deno.mkdirSync('conf', { recursive: true })
@@ -107,7 +102,6 @@ export function configureEnv(_rl: any) {
 	nextEnv.set('TZ', esc(selectedTz))
 	if (dbUrl) nextEnv.set('DATABASE_URL', esc(dbUrl))
 	if (devsInput !== null) nextEnv.set('DEVS', esc(selectedDevs))
-	if (geminiKey) nextEnv.set('GEMINI', esc(geminiKey))
 	if (!nextEnv.has('GROUPS1')) nextEnv.set('GROUPS1', `''`)
 	if (!nextEnv.has('GROUPS2')) nextEnv.set('GROUPS2', `''`)
 	promptBridge(nextEnv)

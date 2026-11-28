@@ -24,8 +24,7 @@
 		"usage": "[Nom d'une commande]",
 		"desc": "Voir des informations sur une commande",
 		"examples": [
-			"sticker",
-			"gemini"
+			"sticker"
 		],
 		"title": "*[📖] - Menu d'aide*",
 		"prefix": "[⚙️] Changer le préfixe: *{{prefix}}*",
@@ -78,16 +77,6 @@
 			"Allez au gymnase, jouez à GTA 6"
 		],
 		"result": "*[🏆] - Option choisie:* {{chosen}}"
-	},
-	"gemini": {
-		"usage": "[Clean: Efface l'historique] [Réinitialiser: efface les souvenirs et l'histoire] <MIVER> [(Media)]",
-		"desc": "Parlez à Google AI",
-		"examples": [
-			"(Image) Résumez le texte de cette image",
-			"Quelle est la population de New York?",
-			"Réinitialiser qui suis-je?",
-			"Clean tu te souviens de ce que je t'ai demandé hier?"
-		]
 	},
 	"rank": {
 		"desc": "Voir le grade de membres qui ont le plus parlé du groupe"
@@ -148,15 +137,6 @@
 			"(Vidéo de visualisation unique)",
 			"(Audio de visualisation unique)",
 			"(autocollant)"
-		]
-	},
-	"translate": {
-		"usage": "<Code de langue: en / pt / fr ...> <Text>",
-		"desc": "Traducteur Google",
-		"examples": [
-			"En bottes chat",
-			"Pt le chat dans le chapeau",
-			"ES JE SUIS UN CHAT"
 		]
 	},
 	"transcrypt": {

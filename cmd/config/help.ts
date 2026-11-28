@@ -13,10 +13,9 @@ const CATEGORIES: Record<string, string[]> = {
 		'gotcha',
 		'remove',
 		'reveal',
-		'translate',
 		'transcrypt',
 	],
-	fun: ['choose', 'gemini', 'rank', 'sticker'],
+	fun: ['choose', 'rank', 'sticker'],
 	dev: ['eval', 'execute', 'memory', 'ping'],
 }
 

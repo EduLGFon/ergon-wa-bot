@@ -185,3 +185,15 @@ outbound path read any expiration value. Baileys rc14 supports `ephemeralExpirat
 cost and graceful degradation to today's permanent-send behavior on failure; group sends keep using
 cached group metadata (no USync); cache is memory only, capped, never persisted; no new dependency,
 no pacing change, no new retention.
+
+## D23 - Remove Gemini and translate commands, disable reveal (2026-11-28)
+
+Decision: delete `cmd/fun/gemini.ts`, `util/geminiApi.ts`, `plugin/memories.ts` and
+`cmd/util/translate.ts` (plus their locale, help, docs and `@google/genai` dependency); keep
+`cmd/util/reveal.ts` in the tree but register it disabled through the new `Cmd.enabled` loader flag.
+Reason: the production Gemini key was reported leaked (403 on every call) and the keyless Google
+translate endpoint returns 429 from the production IP, so both commands only produced errors;
+view-once reveal is switched off as a privacy default while keeping the implementation for a later
+opt-in. Consequences: no AI chat and no new memory extraction (the existing `memories` column is
+left untouched for compatibility, no migration); `.reveal` is not loaded, absent from help, and its
+trigger does nothing; other commands, pacing and stored data are unchanged.

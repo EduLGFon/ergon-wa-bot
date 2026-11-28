@@ -2,12 +2,11 @@ Global defaults: ~/.config/opencode/AGENTS.md
 
 ## Identity
 
-- WhatsApp bot (Deno 2.x + Baileys) with Gemini AI chat, sticker engine, scheduled UFES (Sao Mateus)
-  restaurant bulletins, bidirectional WA<->Telegram forum bridge. Single process from wa.ts.
-  Brazil/LGPD scope.
+- WhatsApp bot (Deno 2.x + Baileys) with sticker engine, scheduled UFES (Sao Mateus) restaurant
+  bulletins, bidirectional WA<->Telegram forum bridge. Single process from wa.ts. Brazil/LGPD scope.
 - Stack: Deno 2.x TS; Baileys; grammy (fetch adapter); drizzle-orm + postgres (postgres-js) +
-  drizzle-kit; @google/genai; sharp/ffmpeg/node-webpmux; Python venv
-  (rembg/onnxruntime/yt-dlp/faster-whisper); i18next; jsr:@libs/qrcode. Import maps + lockfiles.
+  drizzle-kit; sharp/ffmpeg/node-webpmux; Python venv (rembg/onnxruntime/yt-dlp/faster-whisper);
+  i18next; jsr:@libs/qrcode. Import maps + lockfiles.
 - Runtime: Deno >=2.0, Python >=3.12, Postgres >=16, ffmpeg system. PM2 prod
   (conf/ecosystem.config.cjs app "wa").
 - Overrides: pt-BR user-visible strings, English code/docs/commits, LGPD/ANPD Brazil-only scope,
@@ -25,7 +24,7 @@ Global defaults: ~/.config/opencode/AGENTS.md
 
 - wa.ts boot; class/; cmd/<cat>/; event/<cat>/; util/; plugin/ and plugin/bridge/; conf/;
   docs/ARCHITECTURE.md; DECISIONS.md; locale/*.json.
-- conf/defaults.json tunables; conf/.env.example env reference. ARCHITECTURE section 16 conventions.
+- conf/defaults.json tunables; conf/.env.example env reference. ARCHITECTURE section 15 conventions.
 
 ## Invariants
 
@@ -53,7 +52,7 @@ Global defaults: ~/.config/opencode/AGENTS.md
 
 - deno check -> deno lint -> deno fmt (no file args), then targeted smoke.
   Auth/perm/bridge/sticker/media/download/network changes require RSS/cap-budget check. Secret
-  scan + permission-matrix recheck (ARCHITECTURE sections 6/14) before release.
+  scan + permission-matrix recheck (ARCHITECTURE sections 6/13) before release.
 - If a check fails, investigate; never hide; state unrun checks.
 
 ## Overrides
@@ -61,8 +60,8 @@ Global defaults: ~/.config/opencode/AGENTS.md
 - pt-BR user-visible strings; English code/docs/commits. LGPD/ANPD Brazil-only scope; new
   jurisdictions need legal analysis.
 - Protected identifiers/content never logged (LIDs, phone JIDs, push names, message text/media,
-  recovered deletes, memories, Gemini history, auth creds/keys, cookies, tokens, TG ids). Reply map
-  <=7d; deleted store caps.
+  recovered deletes, memories, auth creds/keys, cookies, tokens, TG ids). Reply map <=7d; deleted
+  store caps.
 - Import ordering descending by line length with aliases. Header comment on every file; TODO format
   // TODO(#issue): action - reason. File size ~150 soft, review ~300.
 - Update docs/ARCHITECTURE.md in same commit on behavior change; DECISIONS.md append-only;

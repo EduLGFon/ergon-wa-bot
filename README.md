@@ -8,10 +8,7 @@
 
 # 🤔 What do you mean by "cool features"?:
 
-- [x] Talk to Gemini AI with searching and memories;
-- [x] Translate text;
 - [x] Speak in 5 languages;
-- [x] Reveal view once messages;
 - [x] Change its prefix just for you;
 - [x] Remove background from stickers;
 - [x] Rank members by sent msgs count;
@@ -82,8 +79,8 @@ deno task wizard
 
 Using the wizard, you can also manage the bot lifecycle:
 
-- **Configure**: Set up environment variables, timezone, language, prefix, database URL, Gemini API
-  keys, and the optional Telegram bridge.
+- **Configure**: Set up environment variables, timezone, language, prefix, database URL, and the
+  optional Telegram bridge.
 - **Install/Setup**: Choose Light, Medium, or Strong setup levels.
 - **Update**: Run a full update that pulls latest repository commits, updates Deno/pip packages, and
   re-generates the Drizzle schema.

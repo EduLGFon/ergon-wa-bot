@@ -402,8 +402,8 @@ function getInput(msg: Msg, prefix: str) {
 		const regex = /\.( |)[a-z]*( |)/gi
 		// change msg.text by msg.quoted.text, so
 		// someone: *stupid question*
-		// you (smart guy): .g (mentioning that stupid msg)
-		// gemini: the useless response that guy want
+		// you (smart guy): .s (mentioning that quoted msg)
+		// bot: the sticker that guy want
 
 		if (text.match(regex)) text = text.replace(regex, '')
 		if (cmd?.subCmds?.includes(first)) text = `${first} ${text}`

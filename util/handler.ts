@@ -64,7 +64,8 @@ async function folderHandler(path: str, handler: Func) {
 
 			try {
 				// call callback function to this file
-				handler(file, category, imported.default)
+				const loaded = handler(file, category, imported.default)
+				if (loaded === false) continue
 				count++
 			} catch (e) {
 				failed++
@@ -95,6 +96,10 @@ async function loadCmds() {
 		const cmd: Cmd = new imported()
 
 		cmd.name = file.slice(0, -3) // remove .ts
+		if (!cmd.enabled) {
+			print('HANDLER', `skip cmd ${file}: disabled`, 'yellow')
+			return false
+		}
 		// Set cmd
 		cache.cmds.set(cmd.name!, cmd)
 	})

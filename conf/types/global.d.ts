@@ -58,8 +58,6 @@ interface MediaMsg {
 	thumbnailDirectPath: str
 }
 
-type AIMsg = { header: str; text: str }
-
 type Lang =
 	| 'py'
 	| 'lua'

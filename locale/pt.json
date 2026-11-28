@@ -24,8 +24,7 @@
 		"usage": "[comando]",
 		"desc": "Mostra a lista de comandos ou a ajuda detalhada de um comando.",
 		"examples": [
-			"sticker",
-			"gemini"
+			"sticker"
 		],
 		"title": "*[📖] - Menu de ajuda*",
 		"prefix": "[⚙️] Alterar prefixo: *{{prefix}}*",
@@ -78,18 +77,6 @@
 			"ir à academia, jogar GTA 6"
 		],
 		"result": "*[🏆] - Opção escolhida:* \"{{chosen}}\""
-	},
-	"gemini": {
-		"usage": "[clean | reset | pro] <sua pergunta> [respondendo foto/vídeo]",
-		"desc": "Pergunta para a IA do Google. Ela lembra do histórico. Use clean para esquecer a conversa, reset para esquecer tudo sobre você, pro para resposta mais forte.",
-		"examples": [
-			"qual a população de Nova Iorque?",
-			"respondendo foto: resuma o texto da imagem",
-			"clean",
-			"clean quanto custa um bolo?",
-			"reset quem sou eu?",
-			"pro explique buracos negros"
-		]
 	},
 	"rank": {
 		"usage": "(sem texto: só envie o comando)",
@@ -152,15 +139,6 @@
 			"respondendo foto de visualização única: (sem texto)"
 		],
 		"unavailable": "[⚠️] - Essa mídia de visualização única não é mais entregue aos dispositivos conectados. Abra no celular pareado ou reconecte como companion Android."
-	},
-	"translate": {
-		"usage": "<idioma destino> <texto>",
-		"desc": "Traduz um texto para o idioma escolhido. Primeiro o código, depois o texto.",
-		"examples": [
-			"en gato de botas",
-			"pt the cat in the hat",
-			"es je suis un chat"
-		]
 	},
 	"transcrypt": {
 		"usage": "<(audio/video)> [lang code] [raw|clean|best]",

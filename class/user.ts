@@ -4,7 +4,6 @@
 import defaults from '@conf/defaults.json' with { type: 'json' }
 import { type Msg } from '@conf/types/types.d.ts'
 import Collection from '@class/collection.ts'
-import type { Content } from '@google/genai'
 import { users } from '@conf/schema.ts'
 import { eq } from 'drizzle-orm'
 import { db } from '@db'
@@ -21,7 +20,6 @@ export default class User {
 	delay: num
 
 	memories: str[]
-	gemini: Content[]
 	msgs: Collection<str, Msg>
 
 	constructor({ id, lid, name, cmds, prefix, lang, memories }: Partial<UserDB>) {
@@ -37,7 +35,6 @@ export default class User {
 
 		this.msgs = new Collection(defaults.cache.dmMsgs)
 		this.memories = JSON.parse(memories || '[]')
-		this.gemini = []
 	}
 	public get name() {
 		// get user name from cache

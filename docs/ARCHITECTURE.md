@@ -1,8 +1,8 @@
 # Ergon WA Bot - Architecture
 
-Ergon is a WhatsApp chat bot (Deno + Baileys) with a command framework, Gemini AI chat, a custom
-sticker engine, scheduled university bulletins, and a bidirectional WhatsApp-Telegram forum bridge
-running in the same process.
+Ergon is a WhatsApp chat bot (Deno + Baileys) with a command framework, a custom sticker engine,
+scheduled university bulletins, and a bidirectional WhatsApp-Telegram forum bridge running in the
+same process.
 
 Audience note: this file is written for AI coding agents researching the workspace. It maps every
 directory, file, data flow, and convention so you can locate code fast.
@@ -32,7 +32,6 @@ directory, file, data flow, and convention so you can locate code fast.
 - Telegram: grammy (`npm:grammy/web` - the `/web` fetch-based adapter, no Node http server; chosen
   for Deno compatibility).
 - DB: `drizzle-orm` + `postgres` (postgres-js) + `drizzle-kit` migrations.
-- AI: `npm:@google/genai` (Gemini chat + file upload).
 - Media: `sharp` (static stickers), system `ffmpeg` (animated stickers and sound-sticker audio),
   `node-webpmux` (WebP EXIF), Python venv (`rembg`, `onnxruntime`, `yt-dlp`).
 - i18n: `i18next` with a custom Deno file backend.
@@ -46,9 +45,10 @@ wa.ts                    # prod entry point
 setup.ts + setup/        # interactive installer/manager (wizard, env, bridge, runners, reset)
 class/                   # domain models: baileys.ts, cmd.ts, collection.ts,
                          # group.ts, user.ts
-cmd/ (18 files)          # commands: config/{help,language,prefix}, dev/{eval,execute,
-                         # memory,ping}, fun/{choose,gemini,rank,sticker},
-                         # util/{clean,download,everyone,gotcha,remove,reveal,translate}
+cmd/ (18 files)          # commands: config/{help,language,prefix,start},
+                         # dev/{eval,execute,memory,ping}, fun/{choose,rank,sticker},
+                         # util/{clean,download,everyone,gotcha,remove,reveal,
+                         # transcrypt}
 event/ (6 files)         # Baileys handlers: connection/update,
                          # group-participants/update, groups/update,
                          # messages/upsert, messages/update, messaging-history/set
@@ -56,14 +56,15 @@ conf/                    # schema.ts, defaults.json, .env(.example),
                          # ecosystem.config.cjs, bulletinTitles.json,
                          # smufesrootca.pem, types/, gen/
 plugin/                  # services: bot, authState, db, cache, deletedStore,
-                         # memories, menuScraping, groupAnnouncer, runCode,
+                         # menuScraping, groupAnnouncer, runCode,
                          # calendarParser + calendar/, sticker/, removeBg.py,
                          # bridge.ts (bridge plugin facade) + bridge/ (WA<->TG
                          # relay: own deno.jsonc, mod/db/format/rate-limiter
                          # facades, wa-to-tg/ (36 modules), tg-to-wa/ (11 modules))
-util/ (14 files)         # handler, proto, locale, msgTools, msgAbstractions,
-                         # geminiApi, functions, emojis, weather, menuParser,
-                         # calendarAnalytics, bulletinTitles, dailySummary
+util/ (16 files)         # handler, proto, locale, msgTools, msgAbstractions,
+                         # ephemeral, stt, chunk, menuSelection, functions, emojis,
+                         # weather, menuParser, calendarAnalytics, bulletinTitles,
+                         # dailySummary
 locale/                  # pt,en,es,fr,de JSON (pt is canonical)
 scripts/                 # agent scratch + dev diagnostics (dump_calendar.ts)
 ```
@@ -120,15 +121,14 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
   `verify`, `dev`, `translate`.
 - `plugin/bridge/deno.jsonc`: same style config scoped to the bridge, same dep pins.
 - `conf/.env` (see `conf/.env.example`): `TZ`, `DEVS` (owner LIDs, `|` split), `GROUPS1`/`GROUPS2`
-  (announcement targets), optional `DATABASE_URL`, `GEMINI`, `TELEGRAM_BOT_TOKEN`,
+  (announcement targets), optional `DATABASE_URL`, `TELEGRAM_BOT_TOKEN`,
   `TELEGRAM_SUPERGROUP_PERSONAL`/`_BUSINESS` (legacy `TELEGRAM_SUPERGROUP_ID` fallback),
   `RATE_LIMIT_MS` (legacy base spacing), `TELEGRAM_RATE_LIMIT_MS_PERSONAL`/`_BUSINESS` (per-lane
   spacing, business falls back to personal - raise it to shed business load). `WA_BROWSER` (Baileys
   browser tuple A/B; `android` is an opt-in Android companion requiring re-pairing/fresh auth and
   rejected on WhatsApp Business accounts). Loaded via `--env=conf/.env`; `setup/reset.ts:loadEnv()`
   reparses it manually.
-- `conf/defaults.json`: non-secret defaults - `lang: pt`, `prefix: .`, campus lat/long,
-  `ai.gemini_chain` + `ai.gemini_pro`, cache caps
+- `conf/defaults.json`: non-secret defaults - `lang: pt`, `prefix: .`, campus lat/long, cache caps
   (`users 200, groups 200, dmMsgs 60, groupMsgs 200`), and the `runner` table for `runCode` (yt-dlp
   path, per-language cmd/ext/triggers).
 - `conf/bulletinTitles.json`: pool of PT bulletin headline strings.
@@ -145,15 +145,14 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
   bot/broadcast/newsletter/MetaAI/status JIDs.
 - `class/cmd.ts`: abstract `Cmd` base every command extends. Fields: `name` (set by loader from
   filename), `alias`, `subCmds`, `cooldown` (default 3000, 0 allowed), `access` (`dm`, `groups`,
-  `admin`, `botAdmin`, `restrict`, `needsDb`). `checkPerms` order: dev bypass via `DEVS` ->
-  `restrict` (dev only) -> chat-type gate -> admin/botAdmin (devs bypass user-admin) -> `needsDb`
-  (sends `events.nodb`) -> true. Reactions: user-fail `prohibited`, bot-fail `alert`, wrong chat
-  `block`.
+  `admin`, `botAdmin`, `restrict`, `needsDb`), `dangerous`, `enabled` (loader skips the file when
+  false). `checkPerms` order: dev bypass via `DEVS` -> `restrict` (dev only) -> chat-type gate ->
+  admin/botAdmin (devs bypass user-admin) -> `needsDb` (sends `events.nodb`) -> true. Reactions:
+  user-fail `prohibited`, bot-fail `alert`, wrong chat `block`.
 - `class/collection.ts`: capped `Map` with merge-on-add and oldest-first eviction; bounds memory for
   users/groups/media/msg caches.
 - `class/user.ts`: per-user prefs + history. Lazy DB write-through setters (`name/lang/prefix`),
-  `cmds` counter (`sql +1`), `memories` (JSON string), `gemini` (in-memory chat history, not
-  persisted), `msgs` collection.
+  `cmds` counter (`sql +1`), `memories` (legacy JSON string, no longer written), `msgs` collection.
 - `class/group.ts`: group metadata cache + `countMsg` (cache add plus `msgs` table upsert `count+1`
   with one retry, skipped without DB or for bot msgs) and `getCountedMsgs` (desc, feeds `rank`).
 
@@ -161,11 +160,10 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
 
 - `global.d.ts` (auto-loaded): `str/num/bool/Buf(=Uint8Array)/Func` shorthands, global `print`,
   `String` extensions (`align`, `toMs`, `getUrl`, `encode`, `parsePhone`, `toPascalCase`, `t`,
-  `filterForRegex`, `bold`), `Number` extensions (`bytes`, `duration`), `UserDB`, `Media`, `AIMsg`,
-  `Lang`.
+  `filterForRegex`, `bold`), `Number` extensions (`bytes`, `duration`), `UserDB`, `Media`, `Lang`.
 - `types.d.ts`: `Msg`, `CmdCtx` (`msg, user, group?, args, cmd, startTyping,
   send, react, t`),
-  `MediaMsg`, `GoogleFile`. Keeps class<->util imports acyclic.
+  `MediaMsg`. Keeps class<->util imports acyclic.
 - `msgs.ts`: Baileys raw-key sets (`textTypes`, `visualTypes`, `mediaTypes`, `coolTypes` countable
   subset) plus `isMedia`/`isVisual` guards. `getCtx` drops anything outside `coolValues`.
 
@@ -212,9 +210,6 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
   attribute on send). `ephemeralSendOptions` returns `{}` when unknown/zero. Memory only, capped,
   never persisted, cleared by `resetEphemeralCache()`; never logs JIDs or chat settings. Tunables
   live in `conf/defaults.json` under `ephemeral`.
-- `geminiApi.ts`: Gemini chat wrapper (file upload with polling, model config with url-context
-  tool + HIGH thinking + PT system prompt + stored memories, `{MEMORY:..}` extraction, per-user
-  history update, reply send). Called only by `cmd/fun/gemini.ts`.
 - `functions.ts`: `delay`, `randomDelay` (anti-ban pacing, do not remove),
   `isValidPositiveIntenger`, recursive `findKey` (skips `quotedMessage`).
 - `emojis.ts`: 34-emoji pool + `randomEmoji()` + named map (`ok`, `x`, `prohibited`, `block`,
@@ -251,9 +246,6 @@ Loader sets `cmd.name` from filename; category dir is informational.
   selects `defaults.runner` language, default in-process eval with REPL scope (`bot`, `cache`,
   `sendURMenu`, ...).
 - `fun/choose.ts` (`choose`): random pick from comma-separated options.
-- `fun/gemini.ts` (`gemini`, alias `g`, cooldown 5s, subCmds `clean,reset,pro`): AI chat; `clean`
-  clears history, `reset` also clears memories, `pro` uses `gemini_pro`; media attached via
-  `getMedia`; `randomDelay` + typing first.
 - `fun/rank.ts` (`rank`, groups only, needs DB): leaderboard from `group.getCountedMsgs()`, skipping
   users who left.
 - `fun/sticker.ts` (`sticker`, aliases `s,sexo`, cooldown 5s, subCmds `rmbg,rounded,circle`):
@@ -267,8 +259,9 @@ Loader sets `cmd.name` from filename; category dir is informational.
 - `util/download.ts` (`download`, alias `d`, cooldown 10s): yt-dlp via `defaults.runner.ytdlp` with
   cookies, Chrome impersonation, retries, 2G cap; URL from text or quoted text; `a` suffix = mp3;
   over 256MB sent as document.
-- `util/reveal.ts` (`reveal`, alias `r`): re-sends view-once media with caption (stickers back as
-  images, video by resolved type); an unrecoverable view-once quote replies `reveal.unavailable`.
+- `util/reveal.ts` (`reveal`, alias `r`, disabled via `enabled: false`): re-sends view-once media
+  with caption (stickers back as images, video by resolved type); an unrecoverable view-once quote
+  replies `reveal.unavailable`. Kept in the tree but never registered.
 - `util/transcrypt.ts` (`transcrypt`, aliases `tr,transc,stt`, cooldown 5s): local speech-to-text
   via faster-whisper (no online APIs); preprocesses audio with ffmpeg, runs the Python venv, caches
   results per media+lang+mode.
@@ -279,8 +272,6 @@ Loader sets `cmd.name` from filename; category dir is informational.
   delete of last N cached messages with pacing (~2s each, 5s per 10), per-delete 429 backoff (30s
   x3, then graceful stop with resume hint) plus disclaimer cleanup. Group metadata queries are
   collapsed by the `groupMeta.ts` TTL cache so bulk sends don't 429.
-- `util/translate.ts` (`translate`, alias `t`, cooldown 5s): keyless Google translate via
-  `translate.googleapis.com`, 10s timeout.
 - `util/remove.ts` (`remove`, alias `rm`, cooldown 5s): background removal to PNG via
   `plugin/removeBg.py` with explicit output check and temp cleanup (image variant of
   `sticker rmbg`).
@@ -369,18 +360,7 @@ when under 10s, then `delay(timeout)` before `run`.
   node-webpmux. `Buffer` (not `Uint8Array`) is required at the sharp/webpmux/Baileys boundary only.
 - `plugin/removeBg.py`: rembg entry used by `sticker rmbg` and `remove`.
 
-## 13. Gemini AI flow
-
-`cmd/fun/gemini.ts` -> `getMedia(msg)` -> `util/geminiApi.ts:gemini()`: upload media via Files API
-(30x2s PROCESSING poll) ->
-`chats.create({model,
-config: getModelConfig(user), history: user.gemini})` (url-context tool, HIGH
-thinking, PT system prompt with memory protocol + stored facts) -> `sendMessage` -> prepend
-`webSearchQueries` header (max 3) and `*model*:` header -> `createMemories` ->
-`user.gemini = getHistory()` -> `sendMsg` quoted reply. Model chain in `defaults.json`
-(`gemini_chain[1]` default, `gemini_pro` for `.g pro`).
-
-## 14. Telegram bridge (`plugin/bridge/`)
+## 13. Telegram bridge (`plugin/bridge/`)
 
 Same-process design: `wa.ts` starts `startBridge()` after `loadEvents()` (which resets listeners),
 and `connection/update.ts` calls `reattachBridge()` after every reconnect - both through the
@@ -510,18 +490,18 @@ without touching WA.
   expiration resolved via `util/ephemeral.ts`, so relayed messages follow the chat's disappearing
   setting.
 
-## 15. Setup wizard (`setup.ts` + `setup/`)
+## 14. Setup wizard (`setup.ts` + `setup/`)
 
 `deno task wizard` runs `setup/wizard.ts:main()` - a 6-option loop (setup, update, start/restart
 foreground vs PM2, stop, reset, exit). `env.ts` prompts language (discovers `locale/*.json`),
-prefix, TZ, `DATABASE_URL`, `DEVS`, Gemini keys, and optionally the Telegram bridge (token,
-personal/business supergroup IDs, owner id, rate-limit tuning via `bridge.ts`); preserves unknown
-keys, writes `conf/.env` + `defaults.json`. `runners.ts` implements Light (deps), Medium (+ Python
-venv), Strong (+ `db:push`) setups and `git pull + reinstall + db:gen` updates without a shell.
-`reset.ts` does Light reset (wipe `conf/gen/{auth,cache,temp}`) and Strong reset (truncate auth
-tables), plus a manual `.env` parser.
+prefix, TZ, `DATABASE_URL`, `DEVS`, and optionally the Telegram bridge (token, personal/business
+supergroup IDs, owner id, rate-limit tuning via `bridge.ts`); preserves unknown keys, writes
+`conf/.env` + `defaults.json`. `runners.ts` implements Light (deps), Medium (+ Python venv), Strong
+(+ `db:push`) setups and `git pull + reinstall + db:gen` updates without a shell. `reset.ts` does
+Light reset (wipe `conf/gen/{auth,cache,temp}`) and Strong reset (truncate auth tables), plus a
+manual `.env` parser.
 
-## 16. Conventions AI agents must follow (`AGENTS.md`)
+## 15. Conventions AI agents must follow (`AGENTS.md`)
 
 - Imports in every file sorted descending by line length (longest first), keeping logical statement
   order (do not break code to satisfy order).
@@ -540,7 +520,7 @@ tables), plus a manual `.env` parser.
 - Commits: atomic Conventional Commits (`type(scope): short description`), one logical change each;
   never bundle unrelated changes.
 
-## 17. Research guide (start here per task)
+## 16. Research guide (start here per task)
 
 - New command: `class/cmd.ts` + `util/handler.ts` + one `cmd/fun/choose.ts` (minimal example) +
   `conf/types/types.d.ts:CmdCtx`.
@@ -560,7 +540,7 @@ tables), plus a manual `.env` parser.
 - Deleted recovery: `plugin/deletedStore.ts` + `cmd/util/gotcha.ts` + `event/messages/update.ts`.
 - Env/setup: `conf/.env.example` + `setup/env.ts` + `setup/runners.ts`.
 
-## 18. Gotchas
+## 17. Gotchas
 
 - Bridge must attach after `loadEvents()`; reattach after every reconnect or relay listeners are
   silently gone.
@@ -574,8 +554,8 @@ tables), plus a manual `.env` parser.
   lines, other failures produce generic download lines, not crashes.
 - Random delays are intentional anti-ban pacing; do not remove.
 - View-once quotes from Nov 2026 arrive without usable media keys on web-class linked devices.
-  `getMedia` still resolves a cached original by stanzaId; otherwise `.reveal`/`.sticker` reply with
-  `reveal.unavailable`/`sticker.viewOnceUnavailable`. `WA_BROWSER=android` restores delivery for
+  `getMedia` still resolves a cached original by stanzaId; otherwise `.sticker` replies
+  `sticker.viewOnceUnavailable` (`.reveal` is disabled). `WA_BROWSER=android` restores delivery for
   personal accounts but needs fresh auth and is rejected by WhatsApp Business.
 - `sticker`/`Buffer`: `Buf` is `Uint8Array` everywhere except the sharp/webpmux/Baileys boundary,
   which needs real `Buffer`.

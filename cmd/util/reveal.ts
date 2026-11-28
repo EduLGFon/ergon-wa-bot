@@ -10,6 +10,7 @@ export default class extends Cmd {
 	constructor() {
 		super({
 			alias: ['r'],
+			enabled: false,
 		})
 	}
 
