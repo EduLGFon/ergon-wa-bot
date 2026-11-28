@@ -110,3 +110,12 @@ export function waDownloadFailureLine(
 	}
 	return `⚠️ Couldn't download a WhatsApp ${label}${size} - it didn't cross.`
 }
+
+// Topic notice for an album relay failure after Telegram rejected the upload.
+// Shared by the singleton and multi-item flush paths so a dropped photo or
+// video is always visible to the user, not just logged. errText arrives
+// already capped by shortErr (160 chars) - not truncated here.
+export function albumRelayFailureLine(count: number, errText: string): string {
+	if (count === 1) return `⚠️ Couldn't relay a WhatsApp attachment: ${errText}`
+	return `⚠️ Couldn't relay a group of ${count} WhatsApp attachments: ${errText}`
+}

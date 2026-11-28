@@ -12,6 +12,7 @@ import {
 	pendingAlbums,
 } from './album.ts'
 import { notifyTopic, relayCtx, shortErr } from './state.ts'
+import { albumRelayFailureLine } from './media-utils.ts'
 import { sendAlbumChunk } from './album-send.ts'
 import type { AlbumItem } from './album.ts'
 import { sendToTopic } from './send.ts'
@@ -92,6 +93,9 @@ export async function flushAlbum(key: string): Promise<void> {
 				return
 			}
 			console.error('[BRIDGE] failed to relay album singleton:', e)
+			// Surface the failure in-topic like the multi-item path - a silent
+			// discard leaves the photo/video missing with nothing shown.
+			await notifyTopic(chatId, it.topicId, albumRelayFailureLine(1, shortErr(e)))
 		}
 		try {
 			it.media.buffer = undefined as any
@@ -116,7 +120,7 @@ export async function flushAlbum(key: string): Promise<void> {
 			await notifyTopic(
 				chatId,
 				first.topicId,
-				`⚠️ Couldn't relay a photo group (${chunk.length} photos): ${shortErr(e)}`,
+				albumRelayFailureLine(chunk.length, shortErr(e)),
 			)
 		}
 		for (const it of chunk) {

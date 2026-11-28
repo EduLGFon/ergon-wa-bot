@@ -1,5 +1,10 @@
-// media-utils tests - download failure lines and undownloadable classifier
-import { isUndownloadableType, waDownloadFailureLine } from '@plugin/bridge/wa-to-tg/media-utils.ts'
+// media-utils tests - download failure lines, undownloadable classifier and
+// the shared album relay failure notice
+import {
+	albumRelayFailureLine,
+	isUndownloadableType,
+	waDownloadFailureLine,
+} from '@plugin/bridge/wa-to-tg/media-utils.ts'
 import { ok, strictEqual } from 'node:assert/strict'
 
 Deno.test('waDownloadFailureLine: generic attachment line', () => {
@@ -63,4 +68,25 @@ Deno.test('isUndownloadableType: transient errors stay transient', () => {
 	ok(!isUndownloadableType(new Error('bad decrypt')), 'bad decrypt is handled elsewhere')
 	ok(!isUndownloadableType(null), 'null must not throw')
 	ok(!isUndownloadableType(undefined), 'undefined must not throw')
+})
+
+Deno.test('albumRelayFailureLine: singleton line names one attachment', () => {
+	const line = albumRelayFailureLine(1, 'FLOOD_WAIT 5')
+	strictEqual(line, "⚠️ Couldn't relay a WhatsApp attachment: FLOOD_WAIT 5")
+	ok(line.includes('FLOOD_WAIT 5'), 'the error text must be included')
+})
+
+Deno.test('albumRelayFailureLine: group line carries the count', () => {
+	strictEqual(
+		albumRelayFailureLine(3, 'MEDIA_INVALID'),
+		"⚠️ Couldn't relay a group of 3 WhatsApp attachments: MEDIA_INVALID",
+	)
+})
+
+Deno.test('albumRelayFailureLine: passes long errText through untruncated', () => {
+	const longErr = 'x'.repeat(300)
+	ok(
+		albumRelayFailureLine(1, longErr).endsWith(longErr),
+		'no truncation here - shortErr already caps at 160',
+	)
 })
