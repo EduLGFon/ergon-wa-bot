@@ -469,11 +469,12 @@ without touching WA.
   creation, contact text fallback); `media.ts` largest-photo pick + `getFile` fetch with double size
   caps; `replies.ts` notices + ffmpeg webm conversion; `album.ts` batching; `coalesce.ts`
   (same-author plain texts join into one WA send, see D11); `commands.ts` topic admin
-  (`/start /id /topics /archive /close /reopen /mute /unmute`); `group-menu.ts` `/group` settings
-  menu (one edited message: mute toggle, bucket move, member browser with pages, type-to-search
-  intercept, member card with start-chat); `group-members.ts` WA roster source (60s metadata cache,
-  learned labels, pure filter); `newchat.ts` `/new <phone> [name]` with `onWhatsApp` verification
-  (inherits the group's bucket).
+  (`/start /id /topics /find (alias /search) /archive /close /reopen /mute /unmute`);
+  `group-menu.ts` `/group` settings menu (one edited message: mute toggle, bucket move, member
+  browser with pages, type-to-search intercept, member card with start-chat that bumps an
+  already-bridged topic); `group-members.ts` WA roster source (60s metadata cache, learned labels,
+  pure filter); `newchat.ts` `/new <phone> [name]` with `onWhatsApp` verification (inherits the
+  group's bucket).
 - Cross-cutting: pairing auto-creates on first WA sight (or `/new`) into the personal group as
   `undecided` until the buttons/commands classify it; a row whose bucket disagrees with the group
   that actually hosts its topic is repointed to the host at classify time, so `/business` only
