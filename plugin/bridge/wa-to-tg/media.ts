@@ -21,6 +21,16 @@ const DOWNLOAD_ATTEMPTS = 3
 const RETRY_BASE_MS = 500
 const RETRY_MAX_MS = 4000
 const RETRY_JITTER_MS = 250
+// Baileys passes no AbortSignal to fetch and awaits reuploadRequest without a
+// deadline, so a stalled download promise never settles. Each attempt gets a
+// hard deadline; without it the semaphore slot below is held forever and every
+// later media message waits behind it while text keeps relaying.
+const DOWNLOAD_TIMEOUT_MS = 30_000
+// Waiting for a slot is bounded too: a burst of stuck downloads must park
+// later messages in the outbox instead of queueing them indefinitely.
+const SLOT_WAIT_MS = 60_000
+const SLOT_POLL_MS = 200
+const TIMEOUT = Symbol('wa-download-timeout')
 let inflightDownloads = 0
 
 export interface WaMedia {
@@ -44,6 +54,64 @@ export interface WaDownload {
 	permanent: boolean
 }
 
+// Test seam only: production callers omit deps and get the Baileys downloader
+// bound to the shared socket. Keeping the seam here means the timeout and
+// semaphore logic can be exercised without a network or a live socket.
+export interface WaDownloadDeps {
+	download?: (m: proto.IWebMessageInfo) => Promise<Buffer | Uint8Array | null>
+	refresh?: (m: proto.IWebMessageInfo) => Promise<proto.IWebMessageInfo | null | undefined>
+	timeoutMs?: number
+}
+
+// Race a promise against a hard deadline. The abandoned promise keeps a
+// rejection handler so a late failure cannot surface as an unhandled
+// rejection (the process-level handler would log it as CRASH).
+async function withDeadline<T>(pending: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> {
+	pending.catch(() => {})
+	let timer: ReturnType<typeof setTimeout> | undefined
+	const deadline = new Promise<typeof TIMEOUT>((resolve) => {
+		timer = setTimeout(() => resolve(TIMEOUT), ms)
+	})
+	try {
+		return await Promise.race([pending, deadline])
+	} finally {
+		clearTimeout(timer)
+	}
+}
+
+function baileysDownload(m: proto.IWebMessageInfo): Promise<Buffer | Uint8Array | null> {
+	return downloadMediaMessage(
+		m as any,
+		'buffer',
+		{},
+		{ reuploadRequest: bot.sock.updateMediaMessage, logger },
+	) as Promise<Buffer | Uint8Array | null>
+}
+
+async function baileysRefresh(
+	m: proto.IWebMessageInfo,
+): Promise<proto.IWebMessageInfo | null> {
+	return (await bot.sock.updateMediaMessage?.(m as any)) ?? null
+}
+
+async function acquireSlot(): Promise<boolean> {
+	const startedAt = Date.now()
+	while (inflightDownloads >= MAX_CONCURRENT_DOWNLOADS) {
+		if (Date.now() - startedAt >= SLOT_WAIT_MS) return false
+		await new Promise((r) => setTimeout(r, SLOT_POLL_MS))
+	}
+	inflightDownloads++
+	return true
+}
+
+function noteTransientFailure(): void {
+	try {
+		;(globalThis as any).__waDlFail = ((globalThis as any).__waDlFail || 0) + 1
+	} catch {
+		// ignore: the health counter is best effort
+	}
+}
+
 // True for stale/expired media keys: OpenSSL rejects the decrypt
 // deterministically (code ERR_OSSL_EVP_BAD_DECRYPT, message "bad decrypt").
 // Retrying or refreshing the URL never helps, so these skip the retry loop
@@ -60,8 +128,14 @@ function isBadDecrypt(e: unknown): boolean {
 	}
 }
 
-export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownload | null> {
+export async function downloadWaMedia(
+	m: proto.IWebMessageInfo,
+	deps: WaDownloadDeps = {},
+): Promise<WaDownload | null> {
 	try {
+		const download = deps.download ?? baileysDownload
+		const refresh = deps.refresh ?? baileysRefresh
+		const timeoutMs = deps.timeoutMs ?? DOWNLOAD_TIMEOUT_MS
 		let raw = unwrap(m.message)
 		if (!raw) return null
 
@@ -124,13 +198,20 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 		if (bytes != null && bytes > WA_DOWNLOAD_CAP_BYTES) return fail(true)
 
 		// Cap concurrent full-file buffers: a burst of videos would otherwise
-		// stack multiple 50MB buffers in RAM at once.
-		while (inflightDownloads >= MAX_CONCURRENT_DOWNLOADS) {
-			await new Promise((r) => setTimeout(r, 200))
+		// stack multiple 50MB buffers in RAM at once. Waiting is bounded so a
+		// stuck download can never queue later media behind it forever.
+		if (!(await acquireSlot())) {
+			console.warn(
+				`[BRIDGE] WA download deferred: ${label} bytes=${
+					bytes ?? '?'
+				} no slot after=${SLOT_WAIT_MS}ms`,
+			)
+			noteTransientFailure()
+			return fail(false, false)
 		}
-		inflightDownloads++
 		let buffer: Buffer | Uint8Array | null = null
 		let dlErr: unknown = null
+		let timedOut = false
 		let refreshedOnce = false
 		try {
 			// Sticker URLs in particular expire quickly; one transient fetch
@@ -142,12 +223,18 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 			// refresh, no retry.
 			for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
 				try {
-					buffer = await downloadMediaMessage(
-						{ ...m, message: raw } as any,
-						'buffer',
-						{},
-						{ reuploadRequest: bot.sock.updateMediaMessage, logger },
-					) as Buffer | Uint8Array | null
+					const result = await withDeadline(
+						download({ ...m, message: raw } as any),
+						timeoutMs,
+					)
+					if (result === TIMEOUT) {
+						// A stalled fetch/reupload never settles on its own;
+						// retrying now would just hold the slot for another full
+						// deadline, so park the message for the outbox replay.
+						timedOut = true
+						break
+					}
+					buffer = result
 					if (buffer) break
 				} catch (e) {
 					dlErr = e
@@ -155,10 +242,10 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 					if (!refreshedOnce) {
 						refreshedOnce = true
 						try {
-							const updated = await bot.sock.updateMediaMessage?.(m as any)
-							if (updated) {
+							const updated = await withDeadline(refresh(m), timeoutMs)
+							if (updated && updated !== TIMEOUT) {
 								m = updated
-								const newRaw = unwrap((m as any).message)
+								const newRaw = unwrap(m.message)
 								if (newRaw) raw = newRaw
 							}
 						} catch {
@@ -182,6 +269,7 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 			const badKey = isBadDecrypt(dlErr)
 			const badType = !badKey && isUndownloadableType(dlErr)
 			const permanent = badKey || badType
+			if (!permanent) noteTransientFailure()
 			// Small files (stickers of a few KB) land here when the media URL
 			// expired or the reupload request failed - log the cause so the
 			// generic topic notice can be triaged from server logs. URLs and
@@ -204,15 +292,12 @@ export async function downloadWaMedia(m: proto.IWebMessageInfo): Promise<WaDownl
 					.cause
 				: undefined
 			const causeMsg = cause ? String(cause.code ?? cause.errno ?? cause.message ?? '') : ''
-			if (!permanent) {
-				try {
-					;(globalThis as any).__waDlFail = ((globalThis as any).__waDlFail || 0) + 1
-				} catch {
-					// ignore
-				}
-			}
 			console.warn(
-				badKey
+				timedOut
+					? `[BRIDGE] WA download timed out: ${label} bytes=${
+						bytes ?? '?'
+					} after=${timeoutMs}ms`
+					: badKey
 					? `[BRIDGE] WA download skipped: ${label} bytes=${
 						bytes ?? '?'
 					} stale key (bad decrypt)`
