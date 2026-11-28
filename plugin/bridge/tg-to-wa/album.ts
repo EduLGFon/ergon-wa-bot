@@ -1,6 +1,7 @@
 // Telegram album batching - collect media_group_id items and flush in order.
 // Hyphen-only header - plain ASCII dashes for all punctuation.
 import { buildQuoted, buildWaContent } from './content.ts'
+import { sendWithEphemeral } from './send.ts'
 import type { RateLimiter } from '../rate-limiter.ts'
 import { notifyTopic, shortErr } from './replies.ts'
 import type { TgMedia } from './media.ts'
@@ -72,10 +73,11 @@ export async function flushTgAlbum(bufferKey: string, deps: TgAlbumDeps): Promis
 			if (!waContent) continue
 			const useQuoted = !attached ? quoted : null
 			await deps.waSend(async () => {
-				const sent = await bot.sock.sendMessage(
+				const sent = await sendWithEphemeral(
+					bot.sock,
 					mapping.whatsapp_jid,
 					waContent,
-					useQuoted ? { quoted: useQuoted } : undefined,
+					useQuoted,
 				)
 				if (sent?.key?.id) {
 					deps.db.saveReplyMap(
