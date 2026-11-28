@@ -10,6 +10,7 @@ import { bufferTgAlbumItem } from './album.ts'
 import { consumeMemberSearch } from './group-menu.ts'
 import { tgEntitiesToWa } from '../format.ts'
 import { downloadTgMedia } from './media.ts'
+import { sendWithEphemeral } from './send.ts'
 import type { BridgeDB } from '../db.ts'
 import type { Bot } from 'grammy'
 import bot from '@plugin/bot.ts'
@@ -157,11 +158,7 @@ export function registerTgMessageHandler(
 				(!!msg.location || !!msg.video_note || !!msg.poll ||
 					(msg.contact && !String(waContent.text || '').includes(textForWa)))
 			const sent = await waSend(() =>
-				bot.sock.sendMessage(
-					mapping.whatsapp_jid,
-					waContent,
-					quoted ? { quoted } : undefined,
-				)
+				sendWithEphemeral(bot.sock, mapping.whatsapp_jid, waContent, quoted)
 			)
 			if (sent?.key?.id) {
 				db.saveReplyMap(
@@ -194,9 +191,7 @@ export function registerTgMessageHandler(
 			}
 			if (needsTextFollowUp) {
 				const follow = await waSend(() =>
-					bot.sock.sendMessage(mapping.whatsapp_jid, {
-						text: textForWa,
-					})
+					sendWithEphemeral(bot.sock, mapping.whatsapp_jid, { text: textForWa })
 				)
 				if (follow?.key?.id) db.markFollowUp(follow.key.id)
 			}

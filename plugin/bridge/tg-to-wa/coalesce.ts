@@ -7,6 +7,7 @@
 // polls and every other content kind flush any pending burst first and
 // always send alone, so chat order is preserved.
 import { notifyTopic, shortErr } from './replies.ts'
+import { sendWithEphemeral } from './send.ts'
 import type { RateLimiter } from '../rate-limiter.ts'
 import type { BridgeDB } from '../db.ts'
 import type { Bot } from 'grammy'
@@ -119,7 +120,9 @@ async function flushTgKey(key: string, deps: TgTextDeps): Promise<void> {
 	if (!joined.trim()) return
 	try {
 		await deps.waSend(async () => {
-			const sent = await bot.sock.sendMessage(mapping.whatsapp_jid, { text: joined })
+			const sent = await sendWithEphemeral(bot.sock, mapping.whatsapp_jid, {
+				text: joined,
+			})
 			if (sent?.key?.id) {
 				// One WA send mirrors N TG messages: every TG id keeps its
 				// own row (same WA id), so TG-side edits and replies of any
