@@ -172,3 +172,16 @@ timeout, so one stalled download held a slot forever and silently blocked every 
 message while text kept relaying, and single photos vanished with only a log line. Consequences:
 stalled media costs at most one deadline and is retried by the outbox replay; no new retention,
 dependency or config; media can no longer starve the relay.
+
+## D22 - Follow chat disappearing-message setting on outbound sends (2026-11-27)
+
+Decision: bot sends (app sends via `util/msgAbstractions.ts` and bridge TG->WA sends through
+`plugin/bridge/tg-to-wa/send.ts`) resolve the chat's ephemeral expiration through
+`util/ephemeral.ts` and pass it as `ephemeralExpiration`, so replies and relayed messages follow the
+chat's "mensagens temporarias" setting instead of staying permanent. Reason: Baileys only
+auto-applies group-metadata expiration on group sends; 1:1 and bridge sends never set it, and no
+outbound path read any expiration value. Baileys rc14 supports `ephemeralExpiration` on
+`sendMessage` and on `generateWAMessageFromContent`. Consequences: lazy cached lookup with bounded
+cost and graceful degradation to today's permanent-send behavior on failure; group sends keep using
+cached group metadata (no USync); cache is memory only, capped, never persisted; no new dependency,
+no pacing change, no new retention.
