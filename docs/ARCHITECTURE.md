@@ -196,10 +196,22 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
   `rescueOrphanQuote`/`deletedStore.savePendingQuote` handle replies to uncached messages (silent,
   no GOTCHA logs) and skip URL-only keys.
 - `msgAbstractions.ts`: the only outbound touchpoint. `sendMsg` localizes `usage.*` keys through the
-  `help` command and other keys via i18n, then `sock.sendMessage` and returns a fresh `getCtx`.
-  `reactToMsg` maps names through `emojis.ts`. `getMedia` prefers quoted media with cache fallback,
-  resolves the original by stanzaId even when the quote has no media keys (view-once rescue), and
-  returns the resolved content type.
+  `help` command and other keys via i18n, resolves the chat's ephemeral expiration via
+  `util/ephemeral.ts` and passes it as `ephemeralExpiration` to `sock.sendMessage` (and through
+  `generateWAMessageFromContent` options for the sound-sticker `relayMessage` path), then returns a
+  fresh `getCtx`. `reactToMsg` maps names through `emojis.ts`. `getMedia` prefers quoted media with
+  cache fallback, resolves the original by stanzaId even when the quote has no media keys (view-once
+  rescue), and returns the resolved content type.
+- `ephemeral.ts`: bounded in-memory per-chat expiration cache. Fed by inbound messages
+  (`rememberEphemeralFromMessage`, reading inner `contextInfo.expiration` and `EPHEMERAL_SETTING`
+  protocol messages) and by `rememberEphemeral`. `resolveEphemeralExpiration` returns the cached
+  value within TTL; on miss for a 1:1 chat (`@s.whatsapp.net`/`@lid`) it performs at most one
+  coalesced `fetchDisappearingDuration` with timeout, socket-open guard, global min interval and
+  negative cache, degrading to `undefined` on failure. For `@g.us` it reads
+  `getCachedGroupMeta(jid)?.ephemeralDuration` and never issues a USync (Baileys adds the stanza
+  attribute on send). `ephemeralSendOptions` returns `{}` when unknown/zero. Memory only, capped,
+  never persisted, cleared by `resetEphemeralCache()`; never logs JIDs or chat settings. Tunables
+  live in `conf/defaults.json` under `ephemeral`.
 - `geminiApi.ts`: Gemini chat wrapper (file upload with polling, model config with url-context
   tool + HIGH thinking + PT system prompt + stored memories, `{MEMORY:..}` extraction, per-user
   history update, reply send). Called only by `cmd/fun/gemini.ts`.
@@ -492,6 +504,11 @@ without touching WA.
   need bot admin + opt-in `allowed_updates` (now including `callback_query`); every failure becomes
   a topic `warning` notice + log, never a throw or loop. `scripts/bridge_buckets.ts` bulk-classifies
   existing chats (dry-run default, `--yes` applies).
+
+- Outbound ephemeral: bridge TG->WA sends (handlers, follow-up, album, coalesced) go through
+  `plugin/bridge/tg-to-wa/send.ts` inside the existing `waSend` gate and attach the same chat
+  expiration resolved via `util/ephemeral.ts`, so relayed messages follow the chat's disappearing
+  setting.
 
 ## 15. Setup wizard (`setup.ts` + `setup/`)
 
