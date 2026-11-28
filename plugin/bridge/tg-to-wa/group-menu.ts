@@ -14,6 +14,7 @@ import { syncProfileCard } from '../wa-to-tg/profile.ts'
 import { bucketOfChat, chatOfBucket, type GroupIds, isDual } from '../wa-to-tg/routing.ts'
 import { filterMembers, loadGroupMembers, type MemberItem } from './group-members.ts'
 import type { TgCall } from './commands.ts'
+import { bumpTopic } from './topic-search.ts'
 import type { BridgeDB } from '../db.ts'
 import type { Bot } from 'grammy'
 import bot from '@plugin/bot.ts'
@@ -255,7 +256,18 @@ async function startMemberChat(
 	const jid = `${digits}@s.whatsapp.net`
 	const existing = db.getByJidOrAlias(jid)
 	if (existing && !existing.archived) {
-		await fail(`Already bridged in topic #${existing.telegram_topic_id}.`)
+		await bumpTopic(tg, tgCall, existing, s.chatId).catch(() => null)
+		try {
+			await tg.api.editMessageText(
+				s.chatId,
+				s.msgId,
+				`✅ Already bridged in topic #${existing.telegram_topic_id} - bumped to top.`,
+			)
+		} catch {
+			// Menu already gone - nothing left to edit.
+		}
+		dropSession(s.tok)
+		await answer(`Already bridged in topic #${existing.telegram_topic_id}.`).catch(() => null)
 		return
 	}
 	const lookup = await bot.sock.onWhatsApp(jid).catch(() => [])

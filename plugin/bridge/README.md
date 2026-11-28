@@ -72,6 +72,8 @@ deno task start:dev   # or: pm2 start conf/ecosystem.config.cjs --attach
 - `/start` - bridge status
 - `/id` - show this supergroup's chat ID
 - `/topics` - list active JID → topic mappings (with bucket)
+- `/find <name or number>` (alias `/search`) - find a topic by name/phone/JID and bump it to the top
+  of the supergroup's topic list (no relay)
 - `/personal` / `/business` - move this topic to the other group (same as the profile-card buttons)
 - `/archive` / `/close` - stop mirroring a topic (mapping kept)
 - `/reopen` - resume mirroring an archived topic

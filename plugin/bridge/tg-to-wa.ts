@@ -11,6 +11,7 @@ import { registerTgMessageHandler } from './tg-to-wa/handlers.ts'
 import { registerNewCommand } from './tg-to-wa/newchat.ts'
 import { registerGroupMenuHandlers } from './tg-to-wa/group-menu.ts'
 import { registerTgCommands } from './tg-to-wa/commands.ts'
+import { registerTopicSearch } from './tg-to-wa/topic-search.ts'
 import type { RateLimiter } from './rate-limiter.ts'
 import { formatBytes } from './format.ts'
 import type { BridgeDB } from './db.ts'
@@ -100,6 +101,7 @@ export function registerTgHandlers(
 	// on their own update types, so their relative order does not matter.
 	registerBucketHandlers(tg, db, groups)
 	registerGroupMenuHandlers(tg, db, groups, tgRoute, inSupergroup)
+	registerTopicSearch(tg, db, tgRoute, inSupergroup)
 	registerReactionViewHandler(tg, groups)
 	registerTgReactionHandler(tg, db, waSend, groups)
 	registerTgMessageHandler(tg, db, tgLimiter, waSend, groups)

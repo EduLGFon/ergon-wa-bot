@@ -19,7 +19,9 @@ export function registerTgCommands(
 ): void {
 	tg.command('start', async (ctx) => {
 		if (!inSupergroup(ctx)) return
-		await ctx.reply('WhatsApp bridge is active. Each WhatsApp chat mirrors to its own topic.')
+		await ctx.reply(
+			'WhatsApp bridge is active. Each WhatsApp chat mirrors to its own topic.\n/find <name or number> - jump to a topic',
+		)
 	})
 
 	tg.command('help', async (ctx) => {
@@ -29,6 +31,7 @@ export function registerTgCommands(
 			'/start - show this intro',
 			'/id - print this supergroup id',
 			'/topics - list active bridged chats',
+			'/find <name or number> - jump to a topic',
 			'/new <phone> [name] - bridge a new chat',
 			'/archive (or /close) - archive this chat',
 			'/reopen - reopen an archived chat',
