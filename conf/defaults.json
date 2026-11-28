@@ -18,6 +18,13 @@
 		"dmMsgs": 60,
 		"groupMsgs": 200
 	},
+	"ephemeral": {
+		"ttlMs": 300000,
+		"negativeTtlMs": 60000,
+		"fetchTimeoutMs": 1500,
+		"minFetchIntervalMs": 30000,
+		"maxEntries": 500
+	},
 	"runner": {
 		"tempFolder": "conf/gen/temp",
 		"ytdlp": "conf/gen/python/bin/yt-dlp",
