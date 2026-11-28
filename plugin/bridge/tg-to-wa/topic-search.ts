@@ -4,9 +4,9 @@
 // topic so Telegram moves it to the top of the supergroup's topic list. The
 // bump goes through tgCall with the target chat id so the right rate lane is
 // used. Multi-match results expose one inline button per match.
-import type { Bot } from 'grammy'
 import type { BridgeDB, MappingRow } from '../db.ts'
 import type { TgCall } from './commands.ts'
+import type { Bot } from 'grammy'
 
 export type { MappingRow }
 
@@ -100,6 +100,25 @@ export async function bumpTopic(
 		'send',
 		chatId,
 	)
+}
+
+export async function bumpAlreadyBridged(
+	tg: Bot,
+	tgCall: TgCall,
+	row: MappingRow,
+	chatId: string,
+	msgId: number,
+): Promise<void> {
+	await bumpTopic(tg, tgCall, row, chatId)
+	try {
+		await tg.api.editMessageText(
+			chatId,
+			msgId,
+			`✅ Already bridged in topic #${row.telegram_topic_id} - bumped to top.`,
+		)
+	} catch {
+		// Menu already gone - nothing left to edit.
+	}
 }
 
 function btn(label: string, data: string): { text: string; callback_data: string } {
