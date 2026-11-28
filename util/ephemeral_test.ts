@@ -7,7 +7,7 @@ import {
 	resolveEphemeralExpiration,
 	setEphemeralDeps,
 } from '@util/ephemeral.ts'
-import { dropGroupMetaCache, setCachedGroupMeta } from '@class/groupMeta.ts'
+import { dropGroupMetaCache, getCachedGroupMeta, setCachedGroupMeta } from '@class/groupMeta.ts'
 import { deepStrictEqual, strictEqual } from 'node:assert/strict'
 import defaults from '@conf/defaults.json' with { type: 'json' }
 import { proto } from 'baileys'
@@ -192,6 +192,23 @@ Deno.test('ephemeral: groups read cached metadata and never issue USync', async 
 	} finally {
 		dropGroupMetaCache(jid)
 	}
+})
+
+Deno.test('ephemeral: group setting change drops stale group metadata', () => {
+	resetAll()
+	const jid = '120363000000000002@g.us'
+	setCachedGroupMeta(jid, { id: jid, ephemeralDuration: 86400 } as any)
+	rememberEphemeralFromMessage({
+		key: { remoteJid: jid },
+		message: {
+			protocolMessage: {
+				type: proto.Message.ProtocolMessage.Type.EPHEMERAL_SETTING,
+				ephemeralExpiration: 0,
+			},
+		},
+	})
+	strictEqual(getCachedGroupMeta(jid), undefined)
+	dropGroupMetaCache(jid)
 })
 
 Deno.test('ephemeral: closed socket degrades without throwing', async () => {

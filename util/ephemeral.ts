@@ -7,8 +7,8 @@
 // attribute from cached group metadata on send).
 // PRIVACY: keys are chat JIDs and values are chat settings. Memory only,
 // bounded, never persisted, never logged; cleared by resetEphemeralCache().
+import { dropGroupMetaCache, getCachedGroupMeta } from '@class/groupMeta.ts'
 import defaults from '@conf/defaults.json' with { type: 'json' }
-import { getCachedGroupMeta } from '@class/groupMeta.ts'
 import { findKey } from '@util/functions.ts'
 import { proto } from 'baileys'
 
@@ -119,7 +119,14 @@ function rememberEphemeralFromMessage(
 		if (protocol?.type === proto.Message.ProtocolMessage.Type.EPHEMERAL_SETTING) {
 			const value = messageSeconds(protocol.ephemeralExpiration)
 			if (value !== undefined) {
-				for (const jid of jids) rememberEphemeral(jid, value)
+				for (const jid of jids) {
+					rememberEphemeral(jid, value)
+					// Baileys does not emit groups.update for ephemeral changes, so
+					// drop the shared group metadata cache here. Otherwise
+					// cachedGroupMetadata keeps the old expiration on group sends
+					// for up to its 5 min TTL. No USync is issued by this module.
+					if (typeof jid === 'string' && jid.endsWith('@g.us')) dropGroupMetaCache(jid)
+				}
 			}
 			return
 		}
