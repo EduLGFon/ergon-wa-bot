@@ -4,6 +4,7 @@
 // Then dispatches to the matched command
 import { findCachedOriginal, promotePendingDelete, saveDeleted } from '@plugin/deletedStore.ts'
 import { reactToMsg, sendMsg, startTyping } from '@util/msgAbstractions.ts'
+import { rememberEphemeralFromMessage } from '@util/ephemeral.ts'
 import checkGroupAnnouncer from '@plugin/groupAnnouncer.ts'
 import { type CmdCtx } from '@conf/types/types.d.ts'
 import { delay, findKey } from '@util/functions.ts'
@@ -37,6 +38,14 @@ export default async function (raw: { messages: proto.IWebMessageInfo[] }, _even
 		if (!m?.message) {
 			logSkip('noMessage', m?.key?.id)
 			continue
+		}
+		// Feed the disappearing-message cache before any early continue
+		// (revoke backups included): EPHEMERAL_SETTING protocol messages
+		// only reach this loop. Best-effort - never break the batch.
+		try {
+			rememberEphemeralFromMessage(m)
+		} catch {
+			// cache feed must not affect message handling
 		}
 		try {
 			const hc = ((globalThis as any).__healthCounts ||= { received: 0, relayed: 0 })
