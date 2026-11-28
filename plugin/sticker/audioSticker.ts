@@ -24,6 +24,7 @@ export interface AudioStickerInput {
 	isAnimated: boolean
 	upload: WAMediaUploadFunction
 	quoted?: proto.IWebMessageInfo
+	ephemeralExpiration?: number
 }
 
 export function installAudioStickerProto(): void {
@@ -132,6 +133,7 @@ export async function buildAudioStickerMessage(input: AudioStickerInput): Promis
 	return generateWAMessageFromContent(input.jid, content, {
 		userJid: input.userJid,
 		quoted: input.quoted as any,
+		ephemeralExpiration: input.ephemeralExpiration,
 	})
 }
 

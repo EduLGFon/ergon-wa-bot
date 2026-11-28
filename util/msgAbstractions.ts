@@ -8,6 +8,7 @@ import {
 } from '@conf/types/types.d.ts'
 import { buildAudioStickerMessage } from '@plugin/sticker/audioSticker.ts'
 import { downloadMedia, getCtx, getMsgType } from '@util/msgTools.ts'
+import { ephemeralSendOptions } from '@util/ephemeral.ts'
 import { findCachedOriginal } from '@plugin/deletedStore.ts'
 import { randomEmoji } from '@util/emojis.ts'
 import type { AnyMessageContent } from 'baileys'
@@ -138,8 +139,10 @@ async function sendMsg(
 		} else content = { text } // default content type
 	}
 
+	const jid = !this.includes('@') ? this + '@s.whatsapp.net' : this
+	const ephemeralOpts = await ephemeralSendOptions(jid)
+
 	if (typeof content !== 'string' && 'soundSticker' in content) {
-		const jid = !this.includes('@') ? this + '@s.whatsapp.net' : this
 		const userJid = bot.sock.user?.id
 		if (!userJid) throw new Error('cannot send sound sticker before the socket is ready')
 
@@ -152,6 +155,7 @@ async function sendMsg(
 			isAnimated: content.soundSticker.isAnimated,
 			upload: bot.sock.waUploadToServer,
 			quoted: opts?.quoted as any,
+			ephemeralExpiration: ephemeralOpts.ephemeralExpiration,
 		})
 		await bot.sock.relayMessage(jid, full.message!, { messageId: full.key.id! })
 
@@ -160,9 +164,9 @@ async function sendMsg(
 	}
 
 	const msg = await bot.sock.sendMessage(
-		!this.includes('@') ? this + '@s.whatsapp.net' : this,
+		jid,
 		content as AnyMessageContent,
-		{ quoted: opts?.quoted },
+		{ quoted: opts?.quoted, ...ephemeralOpts },
 	)
 
 	// convert raw msg on cmd context
