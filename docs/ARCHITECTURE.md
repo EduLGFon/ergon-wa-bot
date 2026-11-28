@@ -430,38 +430,40 @@ without touching WA.
     tokens render as @Name); `text.ts` unwrap + `@Name (+phone)` annotation + owner `text_mention`
     spans (`@all` via `nonJidMentions`, direct via owner-JID match, merged into entities by
     `dispatch.ts`/`edits.ts`); `media.ts`/`media-utils.ts` download with 50MB cap, fileLength
-    pre-check and max 3 concurrent buffers (large videos fail fast with a notice instead of spiking
-    RSS); `send.ts`/`send-media.ts` route by kind
-    (photo/video/animation/voice/audio/sticker/document, 1024-char caption overflow follow-ups,
-    4096-char body chunking into split messages via `chunk.ts`, round video-note fallback,
-    stale-topic heal: thread-not-found recreates the forum topic once and retries); `quote.ts`
-    reply-target gated on the destination group (stranded pre-move rows degrade to the header) or
-    `author: preview` header; `album.ts`/`album-flush.ts` 1.5s window -> `sendMediaGroup`
-    (singletons arrive ~1.5s late by design, chunk send + caption follow-up in `album-send.ts`);
-    `coalesce.ts` (same-sender text bursts join into one send over a sliding window that stretches
-    under queue pressure, see D11); `service-batch.ts` (membership events batch into one service
-    line, see D11); `edits.ts` (text in place, caption fallback, sticker/special skip); `deletes.ts`
-    (spoiler tombstone `... Deleted on WhatsApp` reusing stored snapshot, else hard delete + drop
-    mapping); `reactions.ts` (WA emoji normalization for callers - native Telegram reactions are
-    intentionally not set, see D09); `reaction-summary.ts` (merged reaction footer with counts
-    inside the mirror plus a viewer button, roster persisted on the reply_map row - see D09);
-    `pins.ts` (pin/unpin carriers resolve the mirror via `reply_map`, pin natively with a service
-    line, TG echoes consumed via the `pendingTgPins` guard); `profile.ts` + `profile-events.ts`
-    (pinned WA profile card per topic: photo plus about/desc on new topics, re-sent and re-pinned on
-    `contacts.update` picture changes, text fallback when hidden, Personal/Business buttons on the
-    card while undecided, see D04 and D05); `calls.ts` (one editable notice per call id across
-    offer/ringing/ accept/reject/timeout/terminate, missed vs ended lines); `polls.ts` (poll crypto
-    metadata, vote decrypt, result lines, vote encrypt + relay, tap-to-vote and voter-viewer
-    buttons); `poll-tally.ts` (live per-poll tally - one edited counts-only message with vote
-    buttons plus a voter viewer, folding to a one-off per-vote reply line when no tally message can
-    be posted); `rich.ts` (contacts, invites, events, scheduled calls, sticker packs and offline
-    call logs as text notices); `special.ts` (location/contact/poll mapping - every poll-creation
-    version, V4 and the option-image variant unwrapped via `pollNodeOf`);
-    `unsupported.ts`/`unsupported-preview.ts` friendly `type
-  (rawKey) + preview + sender` notices;
-    `errors.ts` log triage; `state.ts` shared ctx + `tgCall` queue (routes by destination chatId via
-    `limiterFor` - business supergroup to the business lane, everything else personal) +
-    `notifyTopic` (never throws/loops).
+    pre-check, max 2 concurrent buffers and a 30s per-attempt deadline plus a bounded 60s slot wait
+    (a stalled fetch fails transient, is parked in `wa_outbox` and retried, so media can never block
+    the relay; large videos fail fast with a notice instead of spiking RSS, see D21);
+    `send.ts`/`send-media.ts` route by kind (photo/video/animation/voice/audio/sticker/document,
+    1024-char caption overflow follow-ups, 4096-char body chunking into split messages via
+    `chunk.ts`, round video-note fallback, stale-topic heal: thread-not-found recreates the forum
+    topic once and retries); `quote.ts` reply-target gated on the destination group (stranded
+    pre-move rows degrade to the header) or `author: preview` header; `album.ts`/`album-flush.ts`
+    1.5s window -> `sendMediaGroup` (singletons arrive ~1.5s late by design, chunk send + caption
+    follow-up in `album-send.ts`; failed album sends notify the topic for both singleton and grouped
+    items (D21)); `coalesce.ts` (same-sender text bursts join into one send over a sliding window
+    that stretches under queue pressure, see D11); `service-batch.ts` (membership events batch into
+    one service line, see D11); `edits.ts` (text in place, caption fallback, sticker/special skip);
+    `deletes.ts` (spoiler tombstone `... Deleted on WhatsApp` reusing stored snapshot, else hard
+    delete + drop mapping); `reactions.ts` (WA emoji normalization for callers - native Telegram
+    reactions are intentionally not set, see D09); `reaction-summary.ts` (merged reaction footer
+    with counts inside the mirror plus a viewer button, roster persisted on the reply_map row - see
+    D09); `pins.ts` (pin/unpin carriers resolve the mirror via `reply_map`, pin natively with a
+    service line, TG echoes consumed via the `pendingTgPins` guard); `profile.ts` +
+    `profile-events.ts` (pinned WA profile card per topic: photo plus about/desc on new topics,
+    re-sent and re-pinned on `contacts.update` picture changes, text fallback when hidden,
+    Personal/Business buttons on the card while undecided, see D04 and D05); `calls.ts` (one
+    editable notice per call id across offer/ringing/ accept/reject/timeout/terminate, missed vs
+    ended lines); `polls.ts` (poll crypto metadata, vote decrypt, result lines, vote encrypt +
+    relay, tap-to-vote and voter-viewer buttons); `poll-tally.ts` (live per-poll tally - one edited
+    counts-only message with vote buttons plus a voter viewer, folding to a one-off per-vote reply
+    line when no tally message can be posted); `rich.ts` (contacts, invites, events, scheduled
+    calls, sticker packs and offline call logs as text notices); `special.ts` (location/contact/poll
+    mapping - every poll-creation version, V4 and the option-image variant unwrapped via
+    `pollNodeOf`); `unsupported.ts`/`unsupported-preview.ts` friendly
+    `type
+  (rawKey) + preview + sender` notices; `errors.ts` log triage; `state.ts` shared ctx +
+    `tgCall` queue (routes by destination chatId via `limiterFor` - business supergroup to the
+    business lane, everything else personal) + `notifyTopic` (never throws/loops).
 - TG->WA (`tg-to-wa.ts` facade + 11 modules): `handlers.ts` guards (either group, no bots, has
   topic, mapping active/unmuted), entity conversion, 20MB-capped download, `media_group_id` album
   buffering (1.2s window, ordered singles - Baileys has no album API), quote stub or fallback

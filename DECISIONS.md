@@ -160,3 +160,15 @@ wrapper key is unknown to Baileys on every pairing class, so retrying/replaying 
 (24 identical outbox failures in prod proved the loop). Consequences: one calm notice per sound
 sticker on the TG side; the audio still only plays on the phone; relaying the silent sticker part
 stays future work.
+
+## D21 - Bounded WA media downloads and visible album failures (2026-11-27)
+
+Decision: every Baileys media download attempt in `plugin/bridge/wa-to-tg/media.ts` gets a 30s
+deadline and the two-slot semaphore waits at most 60s, both returning the existing transient failure
+(outbox park plus topic notice) while the slot is released in `finally`; a failed singleton album
+send now posts the same topic notice as the grouped path through
+`media-utils.ts:albumRelayFailureLine`. Reason: Baileys `fetch` and `reuploadRequest` have no
+timeout, so one stalled download held a slot forever and silently blocked every later WA->TG media
+message while text kept relaying, and single photos vanished with only a log line. Consequences:
+stalled media costs at most one deadline and is retried by the outbox replay; no new retention,
+dependency or config; media can no longer starve the relay.
