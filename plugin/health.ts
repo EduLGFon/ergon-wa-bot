@@ -29,6 +29,32 @@ const PROBE_TIMEOUT_MS = 25_000
 const PROBE_MIN_MS = 60_000
 const PROBE_MAX_MS = 120_000
 
+// Raw websocket frame counters. These count every node the socket receives, BEFORE
+// Baileys decrypts or buffers anything, so a stall can be attributed definitively:
+// zero raw frames means WhatsApp stopped pushing; frames without upserts means the
+// drop is local (decrypt/handler/ack). PRIVACY: only event names are counted - no
+// payload, JID, key or message body is ever read or logged.
+const rawFrames: Record<string, number> = {}
+const RAW_WRAPPED = '__ergonRawFrameCounted'
+function instrumentRawFrames(sock: any): void {
+	try {
+		const ws = sock?.ws
+		if (!ws || typeof ws.emit !== 'function' || ws[RAW_WRAPPED]) return
+		const original = ws.emit.bind(ws)
+		ws.emit = function (name: string, ...args: unknown[]) {
+			try {
+				rawFrames[name] = (rawFrames[name] ?? 0) + 1
+			} catch {
+				// counters must never break the socket
+			}
+			return original(name, ...args)
+		}
+		ws[RAW_WRAPPED] = true
+	} catch {
+		// instrumentation is best-effort
+	}
+}
+
 let started = false
 let attachedSock: any = null
 // Timestamp of the last real inbound event (or a successful open/probe).
@@ -63,6 +89,7 @@ export function attachHealthWatchdog(): void {
 
 	attachedSock = sock
 	ownedListeners = []
+	instrumentRawFrames(sock)
 	const listen = (name: string, fn: (...args: any[]) => void) => {
 		sock.ev.on(name, fn)
 		ownedListeners.push({ name, fn })
@@ -171,9 +198,25 @@ function logHealth(): void {
 		} catch {
 			// ignore
 		}
+		let raw = ''
+		try {
+			// Only the tags that carry inbound payloads matter for the deaf diagnosis.
+			const keys = [
+				'CB:message',
+				'CB:notification',
+				'CB:success',
+				'CB:receipt',
+				'CB:ib',
+				'CB:presence',
+			]
+			const parts = keys.map((k) => `${k.slice(3)}=${rawFrames[k] ?? 0}`)
+			raw = ` raw(${parts.join(',')})`
+		} catch {
+			// ignore
+		}
 		print(
 			'HEALTH',
-			`rss=${mem.rss} heap=${mem.heap} lag=${mem.lag}ms idle=${idleS}s probeOk=${probeOk}${waDl}${counts} ${queue}${drops}${sig}`,
+			`rss=${mem.rss} heap=${mem.heap} lag=${mem.lag}ms idle=${idleS}s probeOk=${probeOk}${waDl}${counts} ${queue}${drops}${sig}${raw}`,
 			'gray',
 		)
 	} catch {
