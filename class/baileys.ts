@@ -246,7 +246,12 @@ export default class Baileys {
 				keys: makeCacheableSignalKeyStore(state.keys, logger),
 			},
 			logger,
-			markOnlineOnConnect: false, // your account won't be "online" all the time
+			// Keep the device marked online so WhatsApp delivers pushes live. With this
+			// false the server held messages and only flushed the queue on reconnect
+			// (01/12: rcv frozen for 12min+ at a time, bursts only after sock.end()).
+			// Trade-off: the account shows as online while the bot runs.
+			// Rollback without a rebuild: WA_ONLINE=0.
+			markOnlineOnConnect: (Deno.env.get('WA_ONLINE') ?? '1') !== '0',
 			// 'Desktop' tuples are terminated by WA with 428 since mid-2026; a Chrome
 			// tuple advertises the WEB_BROWSER subplatform WA accepts.
 			// WA_BROWSER overrides for A/B tests without a code change:
