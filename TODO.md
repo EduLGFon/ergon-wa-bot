@@ -1,3 +1,5 @@
+- Root-cause 01/12 deaf session: pushes stop ~1-2 min after connect, probe stays live, queued
+  messages flush only on reconnect. Needs WA-side capture (WA_LOG_LEVEL=debug) or session re-pair.
 - Update yt-dlp: YouTube fails bot/SABR checks while SoundCloud and direct URLs work.
 - Store group keys before sending messages.
 - Validate automatic sound stickers on Android beta (DM/group, silent mode, older clients, ptt path)
