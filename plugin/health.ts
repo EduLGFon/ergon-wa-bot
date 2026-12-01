@@ -18,6 +18,11 @@ import { memStats } from '@util/proto.ts'
 import bot from '@plugin/bot.ts'
 
 const IDLE_SILENCE_MS = 3 * 60 * 1000
+// Push channel can go deaf while queries still answer (01/12: pushes stopped ~5min
+// after every connect, onWhatsApp probe kept passing, idle reset masked it, rcv frozen).
+// Force a reconnect after sustained silence even when the probe passes - quiet groups
+// also trigger this, but a periodic reconnect is harmless and self-heals deafness.
+const DEAF_FORCE_AFTER_MS = 12 * 60 * 1000
 const PROBE_TIMEOUT_MS = 25_000
 // Randomized schedule between MIN and MAX - a rigid cadence is a passive indicator; a jittered
 // interval looks closer to organic traffic.
@@ -35,7 +40,10 @@ let ownedListeners: { name: string; fn: (...args: any[]) => void }[] = []
 
 const markInbound = () => {
 	lastInbound = Date.now()
+	quietProbes = 0
 }
+// Consecutive passing probes with zero real inbound since. Reset by any real event.
+let quietProbes = 0
 
 export function attachHealthWatchdog(): void {
 	const sock: any = bot.sock
@@ -222,9 +230,28 @@ async function tick(): Promise<void> {
 	}
 
 	if (alive) {
-		// Receive path answered - just quiet, not deaf.
+		// Query path answered. Pushes may still be dead (01/12 pattern), so do NOT
+		// reset the real-inbound clock - only record the probe. After sustained
+		// silence despite live probes, force a reconnect to restore pushes.
 		lastProbeOk = Date.now()
-		markInbound()
+		quietProbes++
+		if (idleFor >= DEAF_FORCE_AFTER_MS) {
+			print(
+				'HEALTH',
+				`no inbound for ${
+					Math.round(idleFor / 1000)
+				}s despite ${quietProbes} live probes - forcing reconnect`,
+				'red',
+			)
+			markInbound() // avoid double-firing before the 'close' event lands
+			isConnected = false
+			try {
+				bot.sock.end(new Error('health: quiet-deaf-session'))
+			} catch {
+				// already closed - the 'close' handler owns recovery
+			}
+			return
+		}
 		return
 	}
 

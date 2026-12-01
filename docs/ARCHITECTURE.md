@@ -98,10 +98,12 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
   `web.whatsapp.com/sw.js`, no hardcoded pin). The live sw.js revision usually wins because the repo
   pin lags rollouts and a stale pin triggers WA 405 (client_too_old, 30/11 outage). Retry counters
   capped at 500 keys with oldest-first eviction.
-- Watchdog (`plugin/health.ts`): tracks the last real inbound event; after 5min of silence while
+- Watchdog (`plugin/health.ts`): tracks the last real inbound event; after 3min of silence while
   connected it probes `sock.onWhatsApp(ownNumber)` on a randomized 60-120s schedule; a failed probe
-  calls `sock.end()`, funnelling into the guarded reconnect above. Re-binds after every reconnect
-  (listeners die with the old socket). Same loop emits a periodic HEALTH line (RSS + heap + loop lag
+  calls `sock.end()`, funnelling into the guarded reconnect above. A passing probe does NOT reset
+  the inbound clock (01/12: pushes died ~5min after connect while queries answered); 12min of
+  silence despite live probes also forces a reconnect. Re-binds after every reconnect (listeners die
+  with the old socket). Same loop emits a periodic HEALTH line (RSS + heap + loop lag
   - queue depth/parked/dropped/outbox + disconnect counters + signal error counts).
 - Disconnect stats (`event/connection/update.ts`): per-code counters (428 vs 503) exposed for
   HEALTH.
