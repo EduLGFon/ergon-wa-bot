@@ -51,16 +51,55 @@ const now = () => {
 	}
 }
 
-// Dummy Logger for Baileys
+// Baileys logger. Silent by default (it is extremely chatty), but WA_LOG_LEVEL=warn|error
+// forwards the messages that matter for diagnosis (stream errors, failed acks, decrypt
+// failures, socket close reasons). Without this, a deaf session looks unexplainable:
+// 01/12 outage showed pushes dying with no visible cause.
+const LOG_LEVELS = ['silent', 'error', 'warn', 'info', 'debug', 'trace'] as const
+function resolveLogLevel(): number {
+	const raw = (Deno.env.get('WA_LOG_LEVEL') || 'silent').trim().toLowerCase()
+	const idx = LOG_LEVELS.indexOf(raw as typeof LOG_LEVELS[number])
+	return idx < 0 ? 0 : idx
+}
+const activeLogLevel = resolveLogLevel()
+// PRIVACY: Baileys log payloads carry JIDs, message keys and message text. Never
+// serialize them. Only the plain message/error text and a tiny primitive allowlist
+// (reason, code, statusCode) are forwarded - that is what diagnoses a stream error.
+const LOG_PRIMITIVE_KEYS = ['reason', 'code', 'statusCode', 'tag', 'text'] as const
+function summarizeLogArg(a: unknown): string {
+	if (typeof a === 'string') return a
+	if (a instanceof Error) return `${a.name}: ${a.message}`
+	if (a && typeof a === 'object') {
+		const o = a as Record<string, unknown>
+		const parts: string[] = []
+		for (const k of LOG_PRIMITIVE_KEYS) {
+			const v = o[k]
+			if (typeof v === 'string' || typeof v === 'number') parts.push(`${k}=${v}`)
+		}
+		return parts.length ? `{${parts.join(',')}}` : ''
+	}
+	if (typeof a === 'number' || typeof a === 'boolean') return String(a)
+	return ''
+}
+function forwardBaileysLog(level: string, args: unknown[]): void {
+	try {
+		const fn = (globalThis as any).print
+		const msg = args.map(summarizeLogArg).filter(Boolean).join(' ')
+		const line = msg.length > 300 ? `${msg.slice(0, 300)}...` : msg
+		if (line && typeof fn === 'function') fn('BAILEYS', `[${level}] ${line}`, 'gray')
+	} catch {
+		// logging must never throw
+	}
+}
 const logger: any = {
-	level: 'silent',
+	level: LOG_LEVELS[activeLogLevel],
 	child: () => logger,
 	trace: () => {},
 	debug: () => {},
 	info: () => {},
-	warn: () => {},
-	error: () => {},
-	fatal: () => {},
+	warn: activeLogLevel >= 2 ? (...a: unknown[]) => forwardBaileysLog('warn', a) : () => {},
+	error: activeLogLevel >= 1 ? (...a: unknown[]) => forwardBaileysLog('error', a) : () => {},
+	fatal: activeLogLevel >= 1 ? (...a: unknown[]) => forwardBaileysLog('fatal', a) : () => {},
 }
 
 export { logger, memStats, now }

@@ -47,6 +47,10 @@ services:
             HF_HOME: /app/conf/gen/cache/huggingface
             U2NET_HOME: /app/conf/gen/cache/u2net
             DENO_NO_UPDATE_CHECK: '1'
+            # Baileys stream/ack/decrypt errors are invisible at 'silent' and made the
+            # 01/12 deaf-session outage undiagnosable. 'error' forwards only the
+            # message text plus reason/code (no JIDs, keys or message bodies).
+            WA_LOG_LEVEL: 'error'
         volumes:
             - appdata:/app/conf/gen
         networks:
