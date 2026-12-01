@@ -25,8 +25,9 @@ import { getCachedGroupMeta, setCachedGroupMeta } from '@class/groupMeta.ts'
 import { logger } from '@util/proto.ts'
 
 // Last-resort pin: only used when BOTH live version fetchers fail. Keep it reasonably
-// current - a stale value eventually triggers WA 405 (client_too_old) rejections.
-const FALLBACK_WA_VERSION: [number, number, number] = [2, 3000, 1044006379]
+// current - a stale value triggers WA 405 (client_too_old) rejections (30/11 outage:
+// Baileys pin 1043857760 rejected, live sw.js was 1056665813). Update on 405 loops.
+const FALLBACK_WA_VERSION: [number, number, number] = [2, 3000, 1056670190]
 
 // Cached resolution: a transient fetch failure on reconnect reuses the last known-good
 // version instead of a stale pin. Refreshed when older than VERSION_REFRESH_MS.
@@ -65,29 +66,45 @@ function normalizeVersion(v: unknown): [number, number, number] | null {
 	return null
 }
 
+function compareVersions(a: [number, number, number], b: [number, number, number]): number {
+	if (a[0] !== b[0]) return a[0] - b[0]
+	if (a[1] !== b[1]) return a[1] - b[1]
+	return a[2] - b[2]
+}
+
 async function resolveVersion(): Promise<[number, number, number]> {
 	const now = Date.now()
 	if (cachedVersion && now - cachedAt < VERSION_REFRESH_MS) return cachedVersion
 
 	const prev = cachedVersion
-	let next: [number, number, number] | null = null
-	// 1. Baileys repo pin - authoritative, refreshed upstream (#2728 fixed its staleness).
+	// Fetch BOTH sources: the Baileys repo pin lags the live rollout (30/11 outage:
+	// pin 1043857760 rejected with 405 while sw.js already served 1056665813).
+	// The live client_revision from web.whatsapp.com/sw.js is what servers expect,
+	// so take the newest of the two instead of preferring the pin.
+	let baileysVer: [number, number, number] | null = null
+	let waWebVer: [number, number, number] | null = null
 	try {
 		const { version } = await fetchLatestBaileysVersion()
-		next = normalizeVersion(version)
-		if (next) cachedSource = 'baileys'
+		baileysVer = normalizeVersion(version)
 	} catch {
-		// fall through to the live source
+		// fall through - wa web is tried below regardless
 	}
-	// 2. Live client_revision from web.whatsapp.com/sw.js - what servers currently expect.
-	if (!next) {
-		try {
-			const { version } = await fetchLatestWaWebVersion()
-			next = normalizeVersion(version)
-			if (next) cachedSource = 'wa web'
-		} catch {
-			// fall through to the pinned last-resort
-		}
+	try {
+		const { version } = await fetchLatestWaWebVersion()
+		waWebVer = normalizeVersion(version)
+	} catch {
+		// fall through to pin / fallback below
+	}
+	let next: [number, number, number] | null = null
+	if (baileysVer && waWebVer) {
+		next = compareVersions(waWebVer, baileysVer) >= 0 ? waWebVer : baileysVer
+		cachedSource = compareVersions(waWebVer, baileysVer) >= 0 ? 'wa web' : 'baileys'
+	} else if (waWebVer) {
+		next = waWebVer
+		cachedSource = 'wa web'
+	} else if (baileysVer) {
+		next = baileysVer
+		cachedSource = 'baileys'
 	}
 	if (next) {
 		cachedVersion = next

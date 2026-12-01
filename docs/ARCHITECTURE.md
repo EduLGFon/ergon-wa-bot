@@ -94,9 +94,10 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
 - Socket stability (`class/baileys.ts`): advertises `Browsers.macOS('Chrome')` by default
   (`WA_BROWSER` env overrides: ubuntu-chrome, windows-chrome, ubuntu-firefox; opt-in `android` pairs
   as an Android companion with a fresh auth - WA terminates the `Desktop`/DARWIN tuple with 428
-  since mid-2026) and resolves the WA Web version live (Baileys repo -> `web.whatsapp.com/sw.js` ->
-  pinned fallback) instead of a hardcoded pin. Retry counters capped at 500 keys with oldest-first
-  eviction.
+  since mid-2026) and resolves the WA Web version live (newest of Baileys repo pin and
+  `web.whatsapp.com/sw.js` -> pinned fallback) instead of a hardcoded pin. The live sw.js revision
+  wins because the repo pin lags rollouts and a stale pin triggers WA 405 (client_too_old, 30/11
+  outage). Retry counters capped at 500 keys with oldest-first eviction.
 - Watchdog (`plugin/health.ts`): tracks the last real inbound event; after 5min of silence while
   connected it probes `sock.onWhatsApp(ownNumber)` on a randomized 60-120s schedule; a failed probe
   calls `sock.end()`, funnelling into the guarded reconnect above. Re-binds after every reconnect
