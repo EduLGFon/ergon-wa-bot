@@ -209,6 +209,32 @@ async function tick(): Promise<void> {
 	const idleFor = Date.now() - lastInbound
 	if (idleFor < IDLE_SILENCE_MS) return
 
+	// Baileys buffers inbound events (messages.upsert is in BUFFERABLE_EVENT) and only
+	// delivers them on flush(). A stuck buffer looks exactly like a deaf session: the
+	// socket is open, probes answer, but no message ever reaches a listener. Try a
+	// flush before paying for a reconnect - it is cheap and non-destructive.
+	try {
+		const ev = (bot.sock as any)?.ev
+		if (typeof ev?.isBuffering === 'function' && ev.isBuffering()) {
+			print(
+				'HEALTH',
+				`event buffer stuck for ${
+					Math.round((Date.now() - lastInbound) / 1000)
+				}s - flushing`,
+				'red',
+			)
+			await ev.flush()
+		} else if (typeof ev?.flush === 'function') {
+			// Not buffered: a no-op flush also releases anything queued by a lost timer.
+			await ev.flush()
+		}
+	} catch {
+		// flush is best-effort; the probe/reconnect path below still owns recovery
+	}
+	// A successful flush delivers the queued events through the normal listeners,
+	// which bumps lastInbound. If it did, this tick is done.
+	if (Date.now() - lastInbound < IDLE_SILENCE_MS) return
+
 	const own = bot.sock?.user?.id
 	if (!own) return
 	// Bare phone number - matches the liveness probe pattern from the #2491 field report.
