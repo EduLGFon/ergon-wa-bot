@@ -24,7 +24,7 @@ export default class extends Cmd {
 		})
 		text += createStr('🥜', '..Database_', DbPing)
 
-		send(text)
+		await send(text)
 		return
 	}
 }
