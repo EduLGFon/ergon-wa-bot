@@ -5,7 +5,8 @@
 // terminates the `WEB + Desktop (DARWIN/WIN32)` fingerprint with 428 "Connection
 // Terminated" (upstream #2671/#2677), so we advertise a regular Chrome tuple
 // (WEB_BROWSER subplatform). WA Web versions roll out fast too, so the WA version is
-// resolved live at boot with a fallback chain instead of a hardcoded pin.
+// resolved live at boot via fetchLatestBaileysVersion + fetchLatestWaWebVersion
+// (newest wins), with no hardcoded pin.
 import {
 	Browsers,
 	fetchLatestBaileysVersion,
@@ -24,11 +25,10 @@ import postgresAuthState from '@plugin/authState.ts'
 import { getCachedGroupMeta, setCachedGroupMeta } from '@class/groupMeta.ts'
 import { logger } from '@util/proto.ts'
 
-// Last-resort pin: only used when BOTH live version fetchers fail. Keep it reasonably
-// current - a stale value triggers WA 405 (client_too_old) rejections (30/11 outage:
-// Baileys pin 1043857760 rejected, live sw.js was 1056665813). Update on 405 loops.
-const FALLBACK_WA_VERSION: [number, number, number] = [2, 3000, 1056670190]
-
+// No pinned fallback: a hardcoded triple goes stale and triggers WA 405
+// (client_too_old, 30/11 outage). Both sources below are live fetches -
+// Baileys repo pin and web.whatsapp.com/sw.js - newest wins. If both fail
+// we reuse the last known-good version or throw so connect retries visibly.
 // Cached resolution: a transient fetch failure on reconnect reuses the last known-good
 // version instead of a stale pin. Refreshed when older than VERSION_REFRESH_MS.
 let cachedVersion: [number, number, number] | null = null
@@ -93,7 +93,7 @@ async function resolveVersion(): Promise<[number, number, number]> {
 		const { version } = await fetchLatestWaWebVersion()
 		waWebVer = normalizeVersion(version)
 	} catch {
-		// fall through to pin / fallback below
+		// fall through - no cached version means resolveVersion throws below
 	}
 	let next: [number, number, number] | null = null
 	if (baileysVer && waWebVer) {
@@ -114,8 +114,7 @@ async function resolveVersion(): Promise<[number, number, number]> {
 		cachedVersion = prev
 		if (!cachedSource.endsWith('(stale)')) cachedSource += ' (stale)'
 	} else {
-		cachedVersion = [...FALLBACK_WA_VERSION]
-		cachedSource = 'pinned fallback'
+		throw new Error('resolveVersion: both live version fetchers failed with no cached version')
 	}
 	cachedAt = Date.now()
 	return cachedVersion
