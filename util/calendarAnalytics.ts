@@ -29,6 +29,7 @@ export interface ClassifiedCalendar {
 	holidays: CalendarHoliday[]
 	rawFormattedBlock: string
 	summaryText: string
+	referenceDate?: Date
 }
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab']
@@ -195,11 +196,35 @@ export function analyzeCalendarEvents(
 			const prevHas = dayEventsAt(offset - 1).some((p) =>
 				areDuplicateActivities(p.atividade, e.atividade)
 			)
-			const nextHas = offset + 1 <= lookaheadDays
-				? dayEventsAt(offset + 1).some((n) =>
+			let nextHas = false
+			let nextKnown = false
+			if (offset + 1 <= lookaheadDays) {
+				nextHas = dayEventsAt(offset + 1).some((n) =>
 					areDuplicateActivities(n.atividade, e.atividade)
 				)
-				: false
+				nextKnown = true
+			} else if (e.dateRange) {
+				const endStr = getEndDate(e.dateRange)
+				const m = endStr.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/)
+				if (m) {
+					const ed = Number(m[1])
+					const emo = Number(m[2])
+					const ey = m[3] ? Number(m[3]) : currentDate.getFullYear()
+					const endDate = new Date(ey, emo - 1, ed)
+					const curDate = new Date(currentDate)
+					curDate.setDate(curDate.getDate() + offset)
+					if (endDate.getTime() === curDate.getTime()) {
+						nextHas = false
+						nextKnown = true
+					} else if (endDate > curDate) {
+						nextHas = true
+						nextKnown = true
+					}
+				}
+			}
+			if (!nextKnown) {
+				nextHas = prevHas
+			}
 			let kind: 'start' | 'end' | 'single'
 			if (prevHas && !nextHas) kind = 'end'
 			else if (!prevHas && nextHas) kind = 'start'
@@ -291,6 +316,7 @@ export function analyzeCalendarEvents(
 		holidays,
 		rawFormattedBlock,
 		summaryText: '',
+		referenceDate: new Date(currentDate),
 	}
 }
 
@@ -299,12 +325,15 @@ export function formatCalendarBlock(
 	opts?: { updatedAt?: string; stale?: boolean },
 ): string[] {
 	if (!calendar) return []
+	const refDate = calendar.referenceDate ? new Date(calendar.referenceDate) : new Date()
 	const lines: string[] = ['🎓 *Calendário*']
+	let hasGroup = false
 
 	// Holidays
 	for (const h of calendar.holidays) {
 		if (h.daysUntil === 0) lines.push(`   🛑 *Feriado hoje:* ${h.event.atividade}`)
 		else lines.push(`   🛑 *Feriado:* ${h.dateLabel} - ${h.event.atividade}`)
+		hasGroup = true
 	}
 
 	// New today
@@ -312,20 +341,23 @@ export function formatCalendarBlock(
 	for (const e of newToday) {
 		const resp = e.responsavel ? ` _(${e.responsavel})_` : ''
 		lines.push(`   🔔 *Novo hoje:* ${e.atividade}${resp}`)
+		hasGroup = true
 	}
 
 	// Ending today
 	for (const e of calendar.endingTodayEvents) {
 		const resp = e.responsavel ? ` _(${e.responsavel})_` : ''
 		lines.push(`   🚨 *Termina hoje:* ${e.atividade}${resp}`)
+		hasGroup = true
 	}
 
 	// Ongoing
 	const ongoing = [...calendar.ongoingStudentEvents, ...calendar.ongoingOtherEvents]
 	for (const e of ongoing) {
 		const end = getEndDate(e.dateRange || '')
-		const n = endDaysFor(e, new Date(), calendar.upcomingEvents)
+		const n = endDaysFor(e, refDate, calendar.upcomingEvents)
 		lines.push(`   📌 *Em andamento:* ${e.atividade} _(até ${end}, ${formatRelativeDays(n)})_`)
+		hasGroup = true
 	}
 
 	const todayItems = newToday.length + calendar.endingTodayEvents.length + ongoing.length
@@ -333,6 +365,7 @@ export function formatCalendarBlock(
 		const first = calendar.upcomingEvents[0]
 		const rel = formatRelativeDays(first.daysUntil)
 		lines.push(`   ⏭️ *Próximo prazo:* ${first.event.atividade} (${first.dateLabel}, ${rel})`)
+		hasGroup = true
 	}
 
 	// Próximos 7 dias
@@ -349,7 +382,10 @@ export function formatCalendarBlock(
 			const resp = u.event.responsavel ? ` _(${u.event.responsavel})_` : ''
 			lines.push(`      ${u.dateLabel} - ${u.event.atividade}${resp}`)
 		}
+		hasGroup = true
 	}
+
+	if (!hasGroup) return []
 
 	if (opts?.stale && opts?.updatedAt) {
 		lines.push(`   ⚠️ *Cache de ${opts.updatedAt}* - atualização de domingo falhou`)
@@ -357,7 +393,6 @@ export function formatCalendarBlock(
 		lines.push(`   🔄 Atualizado ${opts.updatedAt}`)
 	}
 
-	// Remove empty? keep
 	return lines
 }
 
