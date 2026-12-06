@@ -21,16 +21,16 @@
 		}
 	},
 	"imports": {
-		"baileys": "npm:@whiskeysockets/baileys@^7.0.0-rc14",
+		"baileys": "npm:@whiskeysockets/baileys@^7.1.0",
 		"grammy": "npm:grammy@^1.48.0/web",
-		"i18next": "npm:i18next@^27.2.6",
+		"i18next": "npm:i18next@^27.2.11",
 		"node-webpmux": "npm:node-webpmux@^3.2.1",
-		"sharp": "npm:sharp@^0.35.5",
-		"@types/node": "npm:@types/node@^26.6.6",
+		"sharp": "npm:sharp@^0.35.6",
+		"@types/node": "npm:@types/node@^26.6.11",
 		"drizzle-orm": "npm:drizzle-orm@^0.45.4",
 		"drizzle-orm/": "npm:/drizzle-orm@^0.45.4/",
 		"drizzle-kit": "npm:drizzle-kit@^0.31.11",
-		"postgres": "npm:postgres@^4.1.1",
+		"postgres": "npm:postgres@^4.2.0",
 		"@libs/qrcode": "jsr:@libs/qrcode@^3.1.0",
 		"@class/": "./class/",
 		"@cmd/": "./cmd/",
@@ -81,17 +81,5 @@
 	},
 	"nodeModulesDir": "auto",
 	"minimumDependencyAge": 0,
-	"allowScripts": [
-		"npm:@whiskeysockets/baileys@7.0.0-rc13",
-		"npm:@whiskeysockets/baileys@7.0.0-rc14",
-		"npm:esbuild@0.18.20",
-		"npm:esbuild@0.25.12",
-		"npm:esbuild@0.28.1",
-		"npm:esbuild@0.28.2",
-		"npm:protobufjs@7.6.5",
-		"npm:protobufjs@7.6.6",
-		"npm:sharp@0.30.7",
-		"npm:sharp@0.33.5",
-		"npm:sharp@0.35.5"
-	]
+	"allowScripts": ["npm:@whiskeysockets/baileys@7.0.0-rc13", "npm:@whiskeysockets/baileys@7.0.0-rc14", "npm:@whiskeysockets/baileys@7.1.0", "npm:esbuild@0.18.20", "npm:esbuild@0.25.12", "npm:esbuild@0.28.1", "npm:esbuild@0.28.2", "npm:protobufjs@7.6.5", "npm:protobufjs@7.6.6", "npm:sharp@0.30.7", "npm:sharp@0.33.5", "npm:sharp@0.35.5"]
 }
