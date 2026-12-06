@@ -81,5 +81,19 @@
 	},
 	"nodeModulesDir": "auto",
 	"minimumDependencyAge": 0,
-	"allowScripts": ["npm:@whiskeysockets/baileys@7.0.0-rc13", "npm:@whiskeysockets/baileys@7.0.0-rc14", "npm:@whiskeysockets/baileys@7.1.0", "npm:esbuild@0.18.20", "npm:esbuild@0.25.12", "npm:esbuild@0.28.1", "npm:esbuild@0.28.2", "npm:protobufjs@7.6.5", "npm:protobufjs@7.6.6", "npm:sharp@0.30.7", "npm:sharp@0.33.5", "npm:sharp@0.35.5"]
+	"allowScripts": [
+		"npm:@whiskeysockets/baileys@7.0.0-rc13",
+		"npm:@whiskeysockets/baileys@7.0.0-rc14",
+		"npm:@whiskeysockets/baileys@7.1.0",
+		"npm:esbuild@0.18.20",
+		"npm:esbuild@0.25.12",
+		"npm:esbuild@0.28.1",
+		"npm:esbuild@0.28.2",
+		"npm:protobufjs@7.6.5",
+		"npm:protobufjs@7.6.6",
+		"npm:sharp@0.30.7",
+		"npm:sharp@0.33.5",
+		"npm:sharp@0.35.5",
+		"npm:sharp@0.35.6"
+	]
 }

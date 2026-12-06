@@ -5,7 +5,6 @@ import { analyzeCalendarEvents, type ClassifiedCalendar } from '@util/calendarAn
 import { type ParsedMenuResult, parseMenuHtml, parseMenuRss } from '@util/menuParser.ts'
 import { chooseMenu, shouldRetry } from '@util/menuSelection.ts'
 import { updateCalendarCache } from '@plugin/calendarParser.ts'
-import { getAllowedTagsList } from '@plugin/groupAnnouncer.ts'
 import { generateDailySummary } from '@util/dailySummary.ts'
 import { delay, randomDelay } from '@util/functions.ts'
 import { fetchWeatherForecast } from '@util/weather.ts'
@@ -119,7 +118,7 @@ export async function sendURMenu(
 
 	const groups = Deno.env.get('DEV')
 		? [Deno.env.get('GROUPS0')!]
-		: Deno.env.get('GROUPSMENU').split('|')
+		: Deno.env.get('GROUPSMENU')?.split('|') ?? []
 
 	for (const g of groups) {
 		if (!g) continue
