@@ -8,6 +8,64 @@ export interface CalendarCache {
 	stale: boolean
 }
 
+export interface CalendarCacheEntry {
+	year: number
+	events: Record<string, CalendarEvent[]>
+	mtimeMs: number | null
+}
+
+export function buildCalendarCache(
+	entries: CalendarCacheEntry[],
+	now: Date = new Date(),
+	lookaheadDays: number = 7,
+): CalendarCache {
+	const yearsToTry = new Set<number>()
+	const currentYear = now.getFullYear()
+	yearsToTry.add(currentYear)
+	const end = new Date(now)
+	end.setDate(end.getDate() + lookaheadDays)
+	if (end.getFullYear() !== currentYear) yearsToTry.add(end.getFullYear())
+
+	const events: Record<string, CalendarEvent[]> = {}
+	const loadedYears: number[] = []
+	let oldestMtimeMs: number | null = null
+
+	for (const y of yearsToTry) {
+		const entry = entries.find((e) => e.year === y)
+		if (!entry) continue
+		let valid = true
+		try {
+			if (!entry.events || typeof entry.events !== 'object') valid = false
+		} catch {
+			valid = false
+		}
+		if (!valid) continue
+		for (const k in entry.events) {
+			if (!events[k]) events[k] = []
+			events[k].push(...(entry.events[k] || []))
+		}
+		loadedYears.push(y)
+		if (entry.mtimeMs !== null) {
+			if (oldestMtimeMs === null || entry.mtimeMs < oldestMtimeMs) {
+				oldestMtimeMs = entry.mtimeMs
+			}
+		}
+	}
+
+	loadedYears.sort((a, b) => a - b)
+	const updatedAt = oldestMtimeMs === null ? null : new Date(oldestMtimeMs)
+	const stale = oldestMtimeMs === null
+		? true
+		: (now.getTime() - oldestMtimeMs) > 8 * 24 * 60 * 60 * 1000
+
+	return {
+		events,
+		years: loadedYears,
+		updatedAt,
+		stale,
+	}
+}
+
 export async function loadCalendarCache(
 	now: Date = new Date(),
 	lookaheadDays: number = 7,
@@ -20,38 +78,18 @@ export async function loadCalendarCache(
 	end.setDate(end.getDate() + lookaheadDays)
 	if (end.getFullYear() !== currentYear) yearsToTry.add(end.getFullYear())
 
-	const events: Record<string, CalendarEvent[]> = {}
-	const loadedYears: number[] = []
-	let oldestMtime: Date | null = null
-
+	const entries: CalendarCacheEntry[] = []
 	for (const y of yearsToTry) {
 		const path = `${baseDir}/calendar_${y}.json`
 		try {
 			const stat = await Deno.stat(path)
 			const text = await Deno.readTextFile(path)
 			const data = JSON.parse(text) as Record<string, CalendarEvent[]>
-			for (const k in data) {
-				if (!events[k]) events[k] = []
-				events[k].push(...(data[k] || []))
-			}
-			loadedYears.push(y)
-			if (stat.mtime) {
-				if (oldestMtime === null || stat.mtime < oldestMtime) oldestMtime = stat.mtime
-			}
+			entries.push({ year: y, events: data, mtimeMs: stat.mtime?.getTime() ?? null })
 		} catch {
 			// missing or invalid file: skip
 		}
 	}
 
-	loadedYears.sort((a, b) => a - b)
-	const stale = oldestMtime === null
-		? true
-		: (now.getTime() - oldestMtime.getTime()) > 8 * 24 * 60 * 60 * 1000
-
-	return {
-		events,
-		years: loadedYears,
-		updatedAt: oldestMtime,
-		stale,
-	}
+	return buildCalendarCache(entries, now, lookaheadDays)
 }
