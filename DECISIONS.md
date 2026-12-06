@@ -197,3 +197,17 @@ view-once reveal is switched off as a privacy default while keeping the implemen
 opt-in. Consequences: no AI chat and no new memory extraction (the existing `memories` column is
 left untouched for compatibility, no migration); `.reveal` is not loaded, absent from help, and its
 trigger does nothing; other commands, pacing and stored data are unchanged.
+
+## D24 - Bulletin v2 scheduler wiring and weekly digest (2026-12-06)
+
+Decision: wire the daily bulletin to the v2 data model: load the multi-year calendar cache
+(`loadCalendarCache(date, 8)`, refreshing once if absent), fetch tomorrow's menu with a date-aware
+scraper, diff against `conf/gen/cache/menu_parsed.json` with `diffMenus`/`menuSignature`, and
+compose via `generateDailySummary` with weather, calendar metadata, menu changes and tomorrow's
+menu. Add `util/menuDates.ts` helpers, a Sunday 21:00 UTC weekly digest (`plugin/weeklyDigest.ts`)
+that fetches Mon-Fri menus sequentially, and extend `updateCalendarCache(year?)` to refresh the next
+year in December when the 7-day window crosses 31/12. Reason: the v2 composer and formatters were
+already in place; the scheduler still used the legacy single-year cache, raw text diff and
+`dateStr`-only summary. Consequences: whitespace-only menu changes no longer announce an update,
+empty diffs send no changes block, calendar staleness is surfaced, and all pacing/pin behavior is
+preserved; `util/dailySummary.ts` keeps its legacy `dateStr` shim as a documented follow-up.

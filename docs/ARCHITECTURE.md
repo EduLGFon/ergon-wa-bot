@@ -22,7 +22,7 @@ directory, file, data flow, and convention so you can locate code fast.
 - Persistence is optional-but-degraded: with `DATABASE_URL` you get Postgres (users, msg counts,
   auth keys); without it the bot runs on file auth (`conf/gen/auth/`) plus in-memory caches.
 - Scheduled jobs (Deno.cron): morning RU restaurant bulletin, 15-min menu change checks on weekdays,
-  weekly academic-calendar refresh.
+  Sunday 21:00 UTC weekly digest, weekly academic-calendar refresh.
 
 ## 2. Tech stack
 
@@ -217,17 +217,22 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
   `isValidPositiveIntenger`, recursive `findKey` (skips `quotedMessage`).
 - `emojis.ts`: 34-emoji pool + `randomEmoji()` + named map (`ok`, `x`, `prohibited`, `block`,
   `alert`, `loading`, ...).
-- `weather.ts`: Open-Meteo 1-day forecast for campus coords, WMO code map, tip line
-  (umbrella/heat/coat), 5s timeout, null on failure.
+- `weather.ts`: Open-Meteo 7-day forecast for campus coords, WMO code map, rain windows, apparent
+  temps, UV, storm flag, 5s timeout, null on failure.
 - `menuParser.ts`: pure RU HTML/RSS -> `ParsedMenuResult` (breakfast items, lunch/dinner
   mains/sides/salads/desserts, hours, emojis). Meals are located by heading text, not CSS classes;
   heading matching normalizes case/accents/punctuation and keeps unknown bold sections.
 - `calendarAnalytics.ts`: classifies `DD/MM/YYYY -> CalendarEvent[]` into new-today / ending-today /
   ongoing-student / other, with dup detection shared with the calendar parser.
+- `menuDates.ts`: date helpers for RU menu URLs/RSS, next weekdays and week range labels.
+- `menuSummary.ts`: shared RU menu block/breakfast/tomorrow formatting.
+- `menuDiff.ts`: structured menu change detection and stable signature.
+- `calendarCache.ts`: multi-year calendar cache loader with freshness.
 - `bulletinTitles.ts`: non-repeating shuffled title picker persisted in
   `conf/gen/cache/bulletin_title_state.json`.
-- `dailySummary.ts`: deterministic bulletin composer (header + weather + menu + calendar). The
-  Gemini-composed path was removed after 15/15 prod failures; this is the only composer now.
+- `dailySummary.ts`: deterministic daily bulletin and weekly digest composer (header + weather +
+  menu + calendar). The Gemini-composed path was removed after 15/15 prod failures; this is the only
+  composer now.
 
 ## 9. Commands (`cmd/`, 18 files)
 
@@ -336,12 +341,16 @@ when under 10s, then `delay(timeout)` before `run`.
   reads) through one entry instead of deep bridge imports.
 - `plugin/memories.ts`: `{MEMORY:..}` protocol - extracts facts from AI output into `user.memories`
   (DB write-through), strips placeholders from reply text.
-- `plugin/menuScraping.ts`: RU bulletin scheduler (Deno.cron: 6h BRT daily, 15-min weekday change
-  checks, Sunday 3h BRT calendar refresh). Scrapes
+- `plugin/menuScraping.ts`: RU bulletin scheduler (Deno.cron: 09:00 UTC daily bulletin, 15-min
+  weekday change checks, 06:00 UTC Sunday calendar refresh, 21:00 UTC Sunday weekly digest). Scrapes
   `restaurante.saomateus.ufes.br/cardapio/YYYY-MM-DD` and its RSS feed in parallel, keeps the more
-  complete parse from `util/menuParser.ts`, diffs against `menu.txt`, composes via
-  `util/dailySummary.ts` (weather + calendar inputs), sends to `GROUPS0` in DEV else
-  `getAllowedTagsList()` + hardcoded group, pins for 24h.
+  complete parse from `util/menuParser.ts`, loads the multi-year calendar cache, fetches tomorrow's
+  menu, diffs against `conf/gen/cache/menu_parsed.json` via `util/menuDiff.ts`, composes via
+  `util/dailySummary.ts` (weather + calendar inputs), sends to `GROUPS0` in DEV else `GROUPSMENU`,
+  pins for 24h.
+- `plugin/weeklyDigest.ts`: Sunday weekly digest sender; fetches next Mon-Fri menus sequentially,
+  one weather call, one calendar load, composes via `util/dailySummary.ts`, one message per group,
+  pins for 24h.
 - `plugin/groupAnnouncer.ts`: `#diurno`/`#noturno`/`#todos` fan-out across `GROUPS1`/`GROUPS2` with
   media/quote support, FIFO queue with 1-2.5s pacing.
 - `plugin/runCode.ts`: multi-language runner driven by `defaults.runner`. `eval` runs in-process
@@ -351,8 +360,9 @@ when under 10s, then `delay(timeout)` before `run`.
   scrapes prograd links, `curl` + `pdftotext -layout` converts; `parseBase.ts`/`blocks.ts` parse
   layout-positioned table lines; `batch.ts` assigns activity blocks to date centers;
   `parseResolution.ts` applies amendment/exclusion resolutions; `expand.ts` expands day ranges into
-  `DD/MM/YYYY` keys with dup detection; `cache.ts:updateCalendarCache` writes
-  `conf/gen/cache/calendar_<year>.json`. Debug via `scripts/dump_calendar.ts`.
+  `DD/MM/YYYY` keys with dup detection; `cache.ts:updateCalendarCache(year?)` writes
+  `conf/gen/cache/calendar_<year>.json` and refreshes the next year in December when the 7-day
+  window crosses 31/12. Debug via `scripts/dump_calendar.ts`.
 - `plugin/sticker/`: custom engine. `index.ts:createStickers` (pool size 2, quality 80, 1MB cap);
   `limits.ts` holds the shared 10s animated-sticker cap; `image.ts` sharp resize + SVG
   circle/rounded masks; `pool.ts`/`worker.ts` Deno worker queue (max 8) for ffmpeg jobs; `ffmpeg.ts`
@@ -538,7 +548,9 @@ manual `.env` parser.
 - Stickers: `cmd/fun/sticker.ts` -> `plugin/sticker/index.ts` ->
   `image.ts`/`ffmpeg.ts`/`audio.ts`/`audioSticker.ts`/`pool.ts`/`exif.ts`.
 - Bulletin wrong: `plugin/menuScraping.ts` -> `util/menuParser.ts`, `util/weather.ts`,
-  `plugin/calendar/cache.ts`, `util/calendarAnalytics.ts`, `util/dailySummary.ts`.
+  `util/menuDates.ts`, `util/menuSummary.ts`, `util/menuDiff.ts`, `plugin/calendar/cache.ts`,
+  `util/calendarCache.ts`, `util/calendarAnalytics.ts`, `util/dailySummary.ts`,
+  `plugin/weeklyDigest.ts`.
 - Bridge WA->TG: `plugin/bridge/wa-to-tg/relay.ts` -> `incoming.ts` -> `send.ts`; TG->WA:
   `plugin/bridge/tg-to-wa/handlers.ts` -> `content.ts`; pairing: `plugin/bridge/db.ts`.
 - Deleted recovery: `plugin/deletedStore.ts` + `cmd/util/gotcha.ts` + `event/messages/update.ts`.
