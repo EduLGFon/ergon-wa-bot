@@ -222,8 +222,9 @@ deaf-session watchdog) -> dynamic `import('@plugin/bridge.ts'):startBridge()` ->
 - `menuParser.ts`: pure RU HTML/RSS -> `ParsedMenuResult` (breakfast items, lunch/dinner
   mains/sides/salads/desserts, hours, emojis). Meals are located by heading text, not CSS classes;
   heading matching normalizes case/accents/punctuation and keeps unknown bold sections.
-- `calendarAnalytics.ts`: classifies `DD/MM/YYYY -> CalendarEvent[]` into new-today / ending-today /
-  ongoing-student / other, with dup detection shared with the calendar parser.
+- `calendarAnalytics.ts`: classifies `DD/MM/YYYY -> CalendarEvent[]` with 7-day lookahead, holidays,
+  new/ending-today, ongoing student/other events, upcoming events and freshness helpers, with dup
+  detection shared with the calendar parser.
 - `menuDates.ts`: date helpers for RU menu URLs/RSS, next weekdays and week range labels.
 - `menuSummary.ts`: shared RU menu block/breakfast/tomorrow formatting.
 - `menuDiff.ts`: structured menu change detection and stable signature.

@@ -3,23 +3,14 @@ import { downloadAndConvertPdf, fetchCalendarLinks } from './fetch.ts'
 import { parseResolutionText } from './parseResolution.ts'
 import { parseBaseCalendarText } from './parseBase.ts'
 import type { CalendarEvent } from './types.ts'
+import { calendarYearsForWindow } from '@util/menuDates.ts'
 
 export async function updateCalendarCache(year?: number): Promise<Record<string, CalendarEvent[]>> {
 	const now = new Date()
-	const yearsToUpdate: number[] = []
-	const primaryYear = year ?? now.getFullYear()
-	yearsToUpdate.push(primaryYear)
-
-	// In December, refresh the next year too when the 7-day window crosses 31/12.
-	if (year === undefined) {
-		const end = new Date(now)
-		end.setDate(end.getDate() + 7)
-		if (now.getMonth() === 11 && end.getFullYear() !== now.getFullYear()) {
-			yearsToUpdate.push(now.getFullYear() + 1)
-		}
-	}
+	const yearsToUpdate = year === undefined ? calendarYearsForWindow(now, 7) : [year]
 
 	const merged: Record<string, CalendarEvent[]> = {}
+	const errors: unknown[] = []
 	for (const y of yearsToUpdate) {
 		try {
 			const { base, resolutions } = await fetchCalendarLinks(y)
@@ -43,7 +34,14 @@ export async function updateCalendarCache(year?: number): Promise<Record<string,
 			}
 		} catch (e) {
 			print('CALENDAR', `Failed to update calendar cache for ${y}`, e, 'red')
+			errors.push(e)
 		}
+	}
+
+	if (errors.length > 0) {
+		throw errors.length === 1
+			? errors[0]
+			: new AggregateError(errors, 'calendar cache update failed')
 	}
 
 	return merged

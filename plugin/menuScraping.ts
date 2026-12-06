@@ -53,19 +53,44 @@ export function scheduleURMenuMsg() {
 
 const MENU_URL = 'https://restaurante.saomateus.ufes.br/cardapio'
 
-async function readParsedMenuCache(): Promise<ParsedMenuResult | null> {
+interface ParsedMenuCache {
+	date: string
+	menu: ParsedMenuResult
+}
+
+function todayIso(date: Date = new Date()): string {
+	const pad = (n: number) => (n < 10 ? '0' + n : n.toString())
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+async function readParsedMenuCache(): Promise<{ date: string; menu: ParsedMenuResult } | null> {
 	try {
 		const text = await Deno.readTextFile('conf/gen/cache/menu_parsed.json')
-		return JSON.parse(text) as ParsedMenuResult
+		const parsed = JSON.parse(text) as ParsedMenuCache | ParsedMenuResult
+		if (parsed && typeof parsed === 'object' && 'menu' in parsed && 'date' in parsed) {
+			return {
+				date: (parsed as ParsedMenuCache).date,
+				menu: (parsed as ParsedMenuCache).menu,
+			}
+		}
+		// Legacy shape: bare menu without a date.
+		return { date: '', menu: parsed as ParsedMenuResult }
 	} catch {
 		return null
 	}
 }
 
-async function writeParsedMenuCache(menu: ParsedMenuResult): Promise<void> {
+async function writeParsedMenuCache(
+	menu: ParsedMenuResult,
+	date: Date = new Date(),
+): Promise<void> {
+	if (!menu) return
 	try {
 		await Deno.mkdir('conf/gen/cache', { recursive: true })
-		await Deno.writeTextFile('conf/gen/cache/menu_parsed.json', JSON.stringify(menu, null, 2))
+		await Deno.writeTextFile(
+			'conf/gen/cache/menu_parsed.json',
+			JSON.stringify({ date: todayIso(date), menu }, null, 2),
+		)
 	} catch (e) {
 		print('MENUSCRAP', 'Failed to write parsed menu cache', e, 'red')
 	}
@@ -84,14 +109,32 @@ async function checkForUpdates() {
 	if (!menu || !menu.hasMenu) return
 
 	const prev = await readParsedMenuCache()
-	if (prev && menuSignature(prev) === menuSignature(menu)) return
+	const today = todayIso()
+	const sameDay = Boolean(prev && prev.date === today)
+	const prevMenu = sameDay ? prev!.menu : null
 
-	const changes = diffMenus(prev, menu)
-	print('MENUSCRAP', 'Menu updated', 'blue')
+	if (prevMenu && menuSignature(prevMenu) === menuSignature(menu)) return
+
+	const changes = sameDay ? diffMenus(prevMenu, menu) : []
+	if (
+		sameDay && changes.length === 0 && prevMenu &&
+		menuSignature(prevMenu) !== menuSignature(menu)
+	) {
+		// signature changed but no comparable field diff: skip empty update
+		await writeParsedMenuCache(menu)
+		await cache.save()
+		return
+	}
+	if (changes.length === 0 && prevMenu) {
+		// no actionable change
+		await writeParsedMenuCache(menu)
+		await cache.save()
+		return
+	}
+
 	if (changes.length > 0) {
+		print('MENUSCRAP', 'Menu updated', 'blue')
 		await sendURMenu(menu, 1, changes)
-	} else {
-		await sendURMenu(menu, 1)
 	}
 	await writeParsedMenuCache(menu)
 	await cache.save()
@@ -146,8 +189,7 @@ export async function sendURMenu(
 
 	// 4. Tomorrow's menu
 	let tomorrow: ParsedMenuResult | null = tomorrowMenu ?? null
-	if (tomorrow === undefined) tomorrow = null
-	if (tomorrowMenu === undefined && menuData === null) {
+	if (tomorrowMenu === undefined) {
 		const tomorrowDate = new Date(date)
 		tomorrowDate.setDate(tomorrowDate.getDate() + 1)
 		tomorrow = await scrapURMenu(0, tomorrowDate)
@@ -157,10 +199,12 @@ export async function sendURMenu(
 	let changes: MenuChange[] | undefined = menuChanges
 	if (changes === undefined) {
 		const prev = await readParsedMenuCache()
-		if (prev) {
-			const diff = diffMenus(prev, menu)
-			if (diff.length > 0 && menuSignature(prev) !== menuSignature(menu ?? null)) {
+		if (prev && prev.date === todayIso(date)) {
+			const diff = diffMenus(prev.menu, menu)
+			if (diff.length > 0 && menuSignature(prev.menu) !== menuSignature(menu ?? null)) {
 				changes = diff
+			} else {
+				changes = undefined
 			}
 		}
 	}
@@ -201,10 +245,8 @@ export async function sendURMenu(
 	if (menu?.rawFullText) {
 		await Deno.writeTextFile('conf/gen/cache/menu.txt', menu.rawFullText)
 	}
-	await writeParsedMenuCache(menu as ParsedMenuResult)
+	await writeParsedMenuCache(menu as ParsedMenuResult, date)
 }
-
-const MENU_BASE = MENU_URL
 
 async function fetchMenuSource(url: string): Promise<string> {
 	const res = await fetch(url, { signal: AbortSignal.timeout(10_000) })
@@ -219,8 +261,8 @@ export default async function scrapURMenu(
 	const target = date ?? new Date()
 	updateDate()
 
-	const url = menuUrlFor(target, MENU_BASE)
-	const rssUrl = menuRssUrlFor(target, MENU_BASE)
+	const url = menuUrlFor(target, MENU_URL)
+	const rssUrl = menuRssUrlFor(target, MENU_URL)
 
 	const [htmlResult, rssResult] = await Promise.allSettled([
 		fetchMenuSource(url).then(parseMenuHtml),

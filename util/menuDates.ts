@@ -39,3 +39,12 @@ export function weekRangeLabel(dates: Date[]): string {
 		pad2(last.getMonth() + 1)
 	}`
 }
+
+export function calendarYearsForWindow(now: Date, days: number): number[] {
+	const years = new Set<number>()
+	years.add(now.getFullYear())
+	const end = new Date(now)
+	end.setDate(end.getDate() + days)
+	if (end.getFullYear() !== now.getFullYear()) years.add(end.getFullYear())
+	return [...years].sort((a, b) => a - b)
+}
