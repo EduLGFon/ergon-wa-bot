@@ -166,7 +166,7 @@ const DAILY_GOLDEN = `*Boletim CEUNES* - *seg, 07/12/2026*
 
 ⚡ *Resumo do dia*
    • 🌧️ Chuva à tarde: 80% (1.2 mm)
-   • 🍛 Almoço: feijoada _(opção: quibe de abóbora)_
+   • 🍛 Almoço: feijoada _(Opção: quibe de abóbora)_
    • ⏭️ Prazo TCC (ter, 08/12, amanhã)
 
 🌦️ *Clima no campus:* Chuva leve
@@ -216,11 +216,11 @@ const WEEKLY_GOLDEN = `🗓️ *SEMANA CEUNES* - 07/12 a 13/12
    • dom, 13/12: ⛅ 18-27°C, chuva 30%
 
 🍽️ *RU da semana*
-   • seg, 07/12: feijoada _(opção: quibe de abóbora)_
-   • ter, 08/12: feijoada _(opção: quibe de abóbora)_
+   • seg, 07/12: feijoada _(Opção: quibe de abóbora)_
+   • ter, 08/12: feijoada _(Opção: quibe de abóbora)_
    • qua, 09/12: _cardápio não divulgado_
-   • qui, 10/12: feijoada _(opção: quibe de abóbora)_
-   • sex, 11/12: feijoada _(opção: quibe de abóbora)_
+   • qui, 10/12: feijoada _(Opção: quibe de abóbora)_
+   • sex, 11/12: feijoada _(Opção: quibe de abóbora)_
 
 🎓 *Prazos*
    • ter, 08/12 - Prazo TCC
@@ -228,8 +228,7 @@ const WEEKLY_GOLDEN = `🗓️ *SEMANA CEUNES* - 07/12 a 13/12
 🛑 *Feriados*
    • qua, 09/12 - Feriado de Natal
 
-🔄 *Atualizado*
-   • 06/12 21:00`
+   🔄 Atualizado 06/12 21:00`
 
 function dailyInput() {
 	return {
@@ -363,7 +362,7 @@ Deno.test('weeklyDigest: golden week composition', async () => {
 	strictEqual(sections[3].split('\n')[0], '🍽️ *RU da semana*')
 	strictEqual(sections[4].split('\n')[0], '🎓 *Prazos*')
 	strictEqual(sections[5].split('\n')[0], '🛑 *Feriados*')
-	strictEqual(sections[6].split('\n')[0], '🔄 *Atualizado*')
+	strictEqual(sections[6], '   🔄 Atualizado 06/12 21:00')
 	strictEqual(output.includes(BANNED_PREFIX), false)
 	strictEqual(output.includes('http'), false)
 })
@@ -376,7 +375,7 @@ Deno.test('weeklyDigest: stale cache warning', async () => {
 		calendar: calendarFixture(),
 		calendarMeta: { updatedAt: '06/12 21:00', stale: true },
 	})
-	ok(output.includes('   • ⚠️ *Cache de 06/12 21:00* - atualização semanal falhou'))
+	ok(output.includes('   ⚠️ *Cache de 06/12 21:00* - atualização de domingo falhou'))
 })
 
 Deno.test('weeklyDigest: empty data fallbacks keep all sections', async () => {

@@ -107,7 +107,7 @@ export async function generateWeeklyDigest(input: WeeklyDigestInput): Promise<st
 	blocks.push(['🍽️ *RU da semana*', ...weeklyMenuLines(input.menus)].join('\n'))
 	blocks.push(['🎓 *Prazos*', ...weeklyDeadlineLines(input.calendar)].join('\n'))
 	blocks.push(['🛑 *Feriados*', ...weeklyHolidayLines(input.calendar)].join('\n'))
-	blocks.push(['🔄 *Atualizado*', ...weeklyFreshnessLines(input.calendarMeta)].join('\n'))
+	blocks.push(weeklyFreshnessLine(input.calendarMeta))
 
 	return blocks.join('\n\n')
 }
@@ -170,7 +170,7 @@ function lunchResumo(menu: ParsedMenuResult | null): string | null {
 	const lunch = menu?.lunch
 	if (!lunch) return null
 	const main = lunch.mainDish || 'Prato do dia'
-	const option = lunch.optionDish ? ` _(opção: ${lunch.optionDish})_` : ''
+	const option = lunch.optionDish ? ` _(Opção: ${lunch.optionDish})_` : ''
 	return `${BULLET}🍛 Almoço: ${main}${option}`
 }
 
@@ -235,7 +235,7 @@ function weeklyMenuLines(menus: WeeklyMenuDay[]): string[] {
 		if (!day.menu?.hasMenu || !meal?.mainDish) {
 			return `${BULLET}${label}: _cardápio não divulgado_`
 		}
-		const option = meal.optionDish ? ` _(opção: ${meal.optionDish})_` : ''
+		const option = meal.optionDish ? ` _(Opção: ${meal.optionDish})_` : ''
 		return `${BULLET}${label}: ${meal.mainDish}${option}`
 	})
 }
@@ -259,12 +259,12 @@ function weeklyHolidayLines(calendar: ClassifiedCalendar | null): string[] {
 	)
 }
 
-function weeklyFreshnessLines(meta?: { updatedAt?: string; stale?: boolean }): string[] {
-	if (!meta?.updatedAt) return [`${BULLET}_Horário de atualização indisponível._`]
+function weeklyFreshnessLine(meta?: { updatedAt?: string; stale?: boolean }): string {
+	if (!meta?.updatedAt) return `${BULLET}_Horário de atualização indisponível._`
 	if (meta.stale) {
-		return [`${BULLET}⚠️ *Cache de ${meta.updatedAt}* - atualização semanal falhou`]
+		return `   ⚠️ *Cache de ${meta.updatedAt}* - atualização de domingo falhou`
 	}
-	return [`${BULLET}${meta.updatedAt}`]
+	return `   🔄 Atualizado ${meta.updatedAt}`
 }
 
 function pad2(value: number): string {
