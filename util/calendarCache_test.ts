@@ -1,3 +1,4 @@
+// calendarCache_test - tests for multi-year calendar cache loading
 import { deepStrictEqual, strictEqual } from 'node:assert/strict'
 import { buildCalendarCache } from './calendarCache.ts'
 import type { CalendarCacheEntry } from './calendarCache.ts'

@@ -116,8 +116,9 @@ function endDaysFor(ev: CalendarEvent, now: Date, upcoming: UpcomingCalendarEven
 	const mo = Number(m[2])
 	const y = m[3] ? Number(m[3]) : now.getFullYear()
 	const endDate = new Date(y, mo - 1, d)
-	if (endDate < now) endDate.setFullYear(endDate.getFullYear() + 1)
-	return daysBetween(now, endDate)
+	const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+	if (endDate < todayMidnight) endDate.setFullYear(endDate.getFullYear() + 1)
+	return daysBetween(todayMidnight, endDate)
 }
 
 export function analyzeCalendarEvents(
@@ -336,31 +337,48 @@ export function formatCalendarBlock(
 		hasGroup = true
 	}
 
-	// New today
-	const newToday = [...calendar.newStudentEvents, ...calendar.newOtherEvents]
+	const holidayActivities = calendar.holidays.map((h) => h.event.atividade)
+	const isHolidayActivity = (atividade: string): boolean =>
+		holidayRegex().test(atividade) ||
+		holidayActivities.some((h) => areDuplicateActivities(h, atividade))
+
+	// New today (exclude holiday-matched activities)
+	const newToday = [...calendar.newStudentEvents, ...calendar.newOtherEvents].filter(
+		(e) => !isHolidayActivity(e.atividade),
+	)
 	for (const e of newToday) {
 		const resp = e.responsavel ? ` _(${e.responsavel})_` : ''
 		lines.push(`   🔔 *Novo hoje:* ${e.atividade}${resp}`)
 		hasGroup = true
 	}
 
-	// Ending today
-	for (const e of calendar.endingTodayEvents) {
+	// Ending today (exclude holiday-matched activities)
+	const endingToday = calendar.endingTodayEvents.filter((e) => !isHolidayActivity(e.atividade))
+	for (const e of endingToday) {
 		const resp = e.responsavel ? ` _(${e.responsavel})_` : ''
 		lines.push(`   🚨 *Termina hoje:* ${e.atividade}${resp}`)
 		hasGroup = true
 	}
 
-	// Ongoing
-	const ongoing = [...calendar.ongoingStudentEvents, ...calendar.ongoingOtherEvents]
+	// Ongoing (exclude holiday-matched activities)
+	const ongoing = [...calendar.ongoingStudentEvents, ...calendar.ongoingOtherEvents].filter(
+		(e) => !isHolidayActivity(e.atividade),
+	)
 	for (const e of ongoing) {
-		const end = getEndDate(e.dateRange || '')
-		const n = endDaysFor(e, refDate, calendar.upcomingEvents)
-		lines.push(`   📌 *Em andamento:* ${e.atividade} _(até ${end}, ${formatRelativeDays(n)})_`)
+		if (e.dateRange) {
+			const end = getEndDate(e.dateRange)
+			const n = endDaysFor(e, refDate, calendar.upcomingEvents)
+			lines.push(
+				`   📌 *Em andamento:* ${e.atividade} _(até ${end}, ${formatRelativeDays(n)})_`,
+			)
+		} else {
+			lines.push(`   📌 *Em andamento:* ${e.atividade} _(em andamento)_`)
+		}
 		hasGroup = true
 	}
 
-	const todayItems = newToday.length + calendar.endingTodayEvents.length + ongoing.length
+	const todayHolidayCount = calendar.holidays.filter((h) => h.daysUntil === 0).length
+	const todayItems = newToday.length + endingToday.length + ongoing.length + todayHolidayCount
 	if (todayItems === 0 && calendar.upcomingEvents.length > 0) {
 		const first = calendar.upcomingEvents[0]
 		const rel = formatRelativeDays(first.daysUntil)

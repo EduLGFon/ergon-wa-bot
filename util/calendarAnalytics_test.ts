@@ -1,3 +1,4 @@
+// calendarAnalytics_test - tests for calendar analytics classification and shared formatters
 import { deepStrictEqual, strictEqual } from 'node:assert/strict'
 import {
 	analyzeCalendarEvents,
@@ -220,4 +221,59 @@ Deno.test('próximo prazo when no today items', () => {
 	const c = analyzeCalendarEvents(events, now, 7)
 	const lines = formatCalendarBlock(c)
 	strictEqual(lines.some((l) => l.includes('*Próximo prazo:* Futuro')), true)
+})
+
+Deno.test('endDaysFor same-day end yields hoje', () => {
+	const now = new Date(2026, 11, 7, 10, 0)
+	const events: Record<string, CalendarEvent[]> = {
+		'06/12/2026': [
+			ev({
+				atividade: 'Ong',
+				responsavel: 'estudante',
+				dateRange: '06/12/2026 a 07/12/2026',
+			}),
+		],
+		'07/12/2026': [
+			ev({
+				atividade: 'Ong',
+				responsavel: 'estudante',
+				dateRange: '06/12/2026 a 07/12/2026',
+			}),
+		],
+		'08/12/2026': [
+			ev({
+				atividade: 'Ong',
+				responsavel: 'estudante',
+				dateRange: '06/12/2026 a 07/12/2026',
+			}),
+		],
+	}
+	const c = analyzeCalendarEvents(events, now, 7)
+	const lines = formatCalendarBlock(c)
+	strictEqual(lines.some((l) => l.includes('📌 *Em andamento:* Ong') && l.includes('hoje')), true)
+})
+
+Deno.test('ongoing without dateRange renders em andamento', () => {
+	const now = new Date(2026, 11, 7)
+	const events: Record<string, CalendarEvent[]> = {
+		'06/12/2026': [ev({ atividade: 'Ong', responsavel: 'estudante' })],
+		'07/12/2026': [ev({ atividade: 'Ong', responsavel: 'estudante' })],
+		'08/12/2026': [ev({ atividade: 'Ong', responsavel: 'estudante' })],
+	}
+	const c = analyzeCalendarEvents(events, now, 7)
+	const lines = formatCalendarBlock(c)
+	strictEqual(lines.some((l) => l.includes('📌 *Em andamento:* Ong _(em andamento)_')), true)
+	strictEqual(lines.some((l) => l.includes('_(até , hoje)_')), false)
+})
+
+Deno.test('single-day holiday only holiday line', () => {
+	const now = new Date(2026, 11, 7)
+	const events: Record<string, CalendarEvent[]> = {
+		'07/12/2026': [ev({ atividade: 'Feriado Hoje', responsavel: 'estudante' })],
+	}
+	const c = analyzeCalendarEvents(events, now, 7)
+	const lines = formatCalendarBlock(c)
+	strictEqual(lines.some((l) => l.includes('*Feriado hoje:* Feriado Hoje')), true)
+	strictEqual(lines.some((l) => l.includes('*Novo hoje:* Feriado Hoje')), false)
+	strictEqual(lines.some((l) => l.includes('*Termina hoje:* Feriado Hoje')), false)
 })
