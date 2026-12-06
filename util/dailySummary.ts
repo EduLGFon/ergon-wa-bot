@@ -57,7 +57,7 @@ export async function generateDailySummary(
 ): Promise<string> {
 	const date = resolveInputDate(input)
 	const title = formatHeaderTitle(input.bulletinTitle ?? await getNextBulletinTitle())
-	const blocks: string[] = [`📡 ${title} - *${formatWeekdayFullDate(date)}*`]
+	const blocks: string[] = [`${title} - *${formatWeekdayFullDate(date)}*`]
 
 	const resumo = collectBullets([
 		weatherResumo(input.weather),

@@ -162,7 +162,7 @@ function weekMenus(): WeeklyMenuDay[] {
 	}))
 }
 
-const DAILY_GOLDEN = `📡 *Boletim CEUNES* - *seg, 07/12/2026*
+const DAILY_GOLDEN = `*Boletim CEUNES* - *seg, 07/12/2026*
 
 ⚡ *Resumo do dia*
    • 🌧️ Chuva à tarde: 80% (1.2 mm)
@@ -342,7 +342,7 @@ Deno.test('dailySummary: legacy dateStr input still composes', async () => {
 		bulletinTitle: 'Legado',
 	})
 	const expectedDate = formatWeekdayFullDate(new Date(new Date().getFullYear(), 11, 7, 12))
-	ok(output.startsWith(`📡 *Legado* - *${expectedDate}*`))
+	ok(output.startsWith(`*Legado* - *${expectedDate}*`))
 })
 
 Deno.test('weeklyDigest: golden week composition', async () => {
